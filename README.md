@@ -83,13 +83,13 @@ or with compose: `docker compose up -d`
 ### Option C — AWS (ECS Fargate + PostgreSQL + HTTPS) ← recommended for production
 See the `terraform/` folder. One `terraform apply` provisions: a VPC, an SSL certificate, an Application Load Balancer (HTTPS redirect), a **PostgreSQL** RDS, the ECS cluster running the container, Route 53 DNS, and CloudWatch logs. Set `DATABASE_URL` in AWS Secrets Manager instead of a mounted SQLite volume.
 
-### Option B — Free-tier host (Render.com)
+### Option B — Render.com
 
 1. Push this repo to GitHub.
 2. Create a **Web Service** on Render pointing at the repo.
-3. Build command: `docker build -t mylife-dashboard .` and run command: `sh -c "python -m uvicorn main:app --host 0.0.0.0 --port 8000"` (or use the provided Dockerfile directly — Render auto-detects it).
-4. Add a **Persistent Disk** mounted at `/data` (Render free tier supports disks).
-5. Set env vars: `APP_SECRET`, `CORS_ORIGINS`, `FRONTEND_URL`.
+3. Choose the **Docker** runtime. Render finds the Dockerfile and sets `PORT` itself.
+4. For data that survives redeploys, set `DATABASE_URL` to a PostgreSQL database or add a **Persistent Disk** mounted at `/data`. Disks need a paid Render plan. Without either one, SQLite data is lost on every redeploy.
+5. Set env vars: `APP_SECRET`, `CORS_ORIGINS`, `FRONTEND_URL`. Add the Google variables below only if you want Google features.
 6. Deploy and share the URL.
 
 ## Enable Google login + Drive/Sheets/Gmail (one-time ~10 min setup)
@@ -129,7 +129,8 @@ Configure on the **Settings** page: Gmail `smtp.gmail.com` :587 with an App Pass
 
 | Variable | Purpose | Default |
 |----------|---------|---------|
-| `APP_SECRET` | HMAC token signing secret — **change in production** | dev value |
+| `APP_SECRET` | HMAC token signing secret. **Required in production** | random on each start, so sign-ins reset on restart |
+| `DATABASE_URL` | PostgreSQL URL. SQLite is used when empty | empty |
 | `CORS_ORIGINS` | Comma-separated allowed frontend origins | localhost |
 | `FRONTEND_URL` | Where login redirects after Google OAuth | `http://localhost:3000` |
 | `MYLIFE_DB` | Path to the SQLite file | `backend/data.db` |

@@ -4,11 +4,17 @@ import os
 import json
 import time
 import base64
+import secrets
 
 from fastapi import Depends, Header, HTTPException
 from database import get_db
 
-APP_SECRET = os.environ.get("APP_SECRET", "my-life-dashboard-local-secret-change-me")
+# Never sign tokens with a value that is public in this repo: anyone could forge a login.
+# Unset or placeholder means a random secret per start, so sign-ins reset on restart.
+APP_SECRET = os.environ.get("APP_SECRET", "")
+if not APP_SECRET or APP_SECRET.startswith("change-me"):
+    print("WARNING: APP_SECRET is not set. Using a random one, so sign-ins reset on restart.")
+    APP_SECRET = secrets.token_hex(32)
 ALLOWED_DOMAIN = os.environ.get("ALLOWED_DOMAIN", "").strip().lower()
 
 
