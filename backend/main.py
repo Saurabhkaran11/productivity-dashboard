@@ -2,7 +2,7 @@ import threading
 import time
 import json
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
@@ -13,6 +13,7 @@ load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 import pandas as pd
 from fastapi import FastAPI, Depends, HTTPException, Query, Header
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import StreamingResponse, FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from io import BytesIO
@@ -44,6 +45,7 @@ _cors_origins = [o.strip() for o in os.environ.get(
     "CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173"
 ).split(",") if o.strip()]
 
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
@@ -267,6 +269,25 @@ def google_callback(code: str = "", state: str = "", error: str = None, _=Depend
 # SPENDING
 # ============================================================
 
+def _period_bounds(period: str, today: date | None = None):
+    """First and last ISO date of the calendar period containing today.
+
+    Uses the UTC day because the frontend saves entry dates in UTC.
+    """
+    today = today or datetime.now(timezone.utc).date()
+    if period == "daily":
+        start = end = today
+    elif period == "weekly":
+        start = today - timedelta(days=today.weekday())
+        end = start + timedelta(days=6)
+    elif period == "monthly":
+        start = today.replace(day=1)
+        end = (start + timedelta(days=31)).replace(day=1) - timedelta(days=1)
+    else:
+        start, end = today.replace(month=1, day=1), today.replace(month=12, day=31)
+    return start.isoformat(), end.isoformat()
+
+
 @app.get("/spending", response_model=list[SpendingResponse])
 def get_spending(
     period: str = Query("daily", pattern="^(daily|weekly|monthly|yearly)$"),
@@ -283,6 +304,8 @@ def get_spending(
     if category:
         query += " AND category = ?"
         params.append(category)
+    if not start_date and not end_date:
+        start_date, end_date = _period_bounds(period)
     if start_date:
         query += " AND date >= ?"
         params.append(start_date)

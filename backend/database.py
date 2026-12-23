@@ -8,6 +8,15 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
 # SQLite fallback for local dev (used when DATABASE_URL is not set).
 # PostgreSQL is used when DATABASE_URL starts with postgresql:// / postgres://.
+# Every list and summary query filters by user, most of them by date too.
+# Valid in both SQLite and PostgreSQL.
+INDEXES = [
+    "CREATE INDEX IF NOT EXISTS idx_spending_user_date ON spending (user_id, date)",
+    "CREATE INDEX IF NOT EXISTS idx_todos_user ON todos (user_id)",
+    "CREATE INDEX IF NOT EXISTS idx_work_log_user_date ON work_log (user_id, date)",
+    "CREATE INDEX IF NOT EXISTS idx_schedule_user_date ON schedule (user_id, date)",
+]
+
 SQLITE_SCHEMAS = [
     """
     CREATE TABLE IF NOT EXISTS users (
@@ -346,6 +355,8 @@ def _pg_init(c):
         c.execute("ALTER TABLE users ADD COLUMN google_scopes TEXT DEFAULT ''")
     if not _pg_has_column(c, "users", "google_products"):
         c.execute("ALTER TABLE users ADD COLUMN google_products TEXT DEFAULT '[]'")
+    for index in INDEXES:
+        c.execute(index)
     c.connection.commit()
 
 
@@ -418,6 +429,8 @@ def init_db():
         c.execute("ALTER TABLE users ADD COLUMN google_scopes TEXT DEFAULT ''")
     if "google_products" not in user_cols:
         c.execute("ALTER TABLE users ADD COLUMN google_products TEXT DEFAULT '[]'")
+    for index in INDEXES:
+        c.execute(index)
     conn.commit()
     conn.close()
 

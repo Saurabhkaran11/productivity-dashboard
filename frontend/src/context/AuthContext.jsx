@@ -13,10 +13,12 @@ export function AuthProvider({ children }) {
     }
   })
   const [loading, setLoading] = useState(true)
+  const [sessionExpired, setSessionExpired] = useState(false)
 
   const persist = useCallback((t, u) => {
     setToken(t)
     setUser(u)
+    setSessionExpired(false)
     localStorage.setItem('pd_token', t)
     localStorage.setItem('pd_user', JSON.stringify(u))
   }, [])
@@ -31,6 +33,15 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('pd_token')
     localStorage.removeItem('pd_user')
   }, [])
+
+  useEffect(() => {
+    const onExpired = () => {
+      logout()
+      setSessionExpired(true)
+    }
+    window.addEventListener('pd:session-expired', onExpired)
+    return () => window.removeEventListener('pd:session-expired', onExpired)
+  }, [logout])
 
   // Handle Google OAuth callback (token passed via ?google_token=...)
   useEffect(() => {
@@ -94,7 +105,7 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('storage', syncAuth)
   }, [])
 
-  const value = { token, user, login, logout, loading }
+  const value = { token, user, login, logout, loading, sessionExpired }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

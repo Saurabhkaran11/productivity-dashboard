@@ -15,12 +15,12 @@ function GoogleIcon() {
 }
 
 export default function Login({ brand }) {
-  const { login: authLogin } = useAuth()
+  const { login: authLogin, sessionExpired } = useAuth()
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useState(sessionExpired ? 'Your session expired. Please sign in again.' : '')
 
   async function handleSubmit(e) {
     e.preventDefault()

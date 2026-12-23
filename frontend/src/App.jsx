@@ -10,17 +10,18 @@ import A11yBar from './components/A11yBar'
 import HelpOverlay from './components/HelpOverlay'
 import Tooltip from './components/Tooltip'
 import Card3D from './components/Card3D'
-import Dashboard from './components/Dashboard'
-import SpendingTracker from './components/SpendingTracker'
-import TodoList from './components/TodoList'
-import WorkTracker from './components/WorkTracker'
-import Schedule from './components/Schedule'
 import ExportSection from './components/ExportSection'
-import SettingsPage from './components/SettingsPage'
-import GooglePage from './components/GooglePage'
 import Login from './components/Login'
 import QuickCapture from './components/QuickCapture'
 
+// Pages load on first visit, which keeps the charts out of the sign-in bundle.
+const Dashboard = lazy(() => import('./components/Dashboard'))
+const SpendingTracker = lazy(() => import('./components/SpendingTracker'))
+const TodoList = lazy(() => import('./components/TodoList'))
+const WorkTracker = lazy(() => import('./components/WorkTracker'))
+const Schedule = lazy(() => import('./components/Schedule'))
+const SettingsPage = lazy(() => import('./components/SettingsPage'))
+const GooglePage = lazy(() => import('./components/GooglePage'))
 const Scene3D = lazy(() => import('./components/three/Scene3D'))
 
 // Only load the WebGL scene (and the ~1MB three.js libraries) when the device
@@ -258,7 +259,9 @@ export default function App() {
             </div>
           </header>
           <Card3D className="page-3d" tilt={2.5} scale={1.003}>
-            {renderPage()}
+            <Suspense fallback={<div className="page-title">Loading...</div>}>
+              {renderPage()}
+            </Suspense>
           </Card3D>
         </main>
       </div>
