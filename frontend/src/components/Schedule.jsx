@@ -4,6 +4,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend
 } from 'recharts'
 import { getSchedule, addSchedule, deleteSchedule } from '../utils/api'
+import { hoursLabel } from '../utils/chartLabels'
 import Collapsible from './Collapsible'
 import QuickEntry from './QuickEntry'
 import { parseQuickSchedule } from '../utils/quickCapture'
@@ -139,7 +140,7 @@ export default function Schedule({ refreshKey = 0 }) {
         <div className="chart-card">
           <h3>Time Utilization by Activity</h3>
           {utilizationData.length === 0 ? (
-            <p style={{ color: '#94a3b8', padding: '20px 0', textAlign: 'center' }}>No scheduled events for this date.</p>
+            <p style={{ color: 'var(--text-dim)', padding: '20px 0', textAlign: 'center' }}>No scheduled events for this date.</p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <PieChart>
@@ -150,7 +151,7 @@ export default function Schedule({ refreshKey = 0 }) {
                   cx="50%" cy="50%"
                   innerRadius={55}
                   outerRadius={90}
-                  label={(e) => `${e.name}`}
+                  label={hoursLabel}
                 >
                   {utilizationData.map((_, i) => <Cell key={i} fill={UTIL_COLORS[i % UTIL_COLORS.length]} />)}
                 </Pie>
@@ -160,7 +161,7 @@ export default function Schedule({ refreshKey = 0 }) {
             </ResponsiveContainer>
           )}
           {utilizationData.length > 0 && (
-            <p style={{ textAlign: 'center', color: '#94a3b8', marginTop: 8, fontSize: 14 }}>
+            <p style={{ textAlign: 'center', color: 'var(--text-dim)', marginTop: 8, fontSize: 14 }}>
               {totalScheduledHours.toFixed(1)} hours scheduled ({utilizationPct}% of the day)
             </p>
           )}
@@ -169,7 +170,7 @@ export default function Schedule({ refreshKey = 0 }) {
         <div className="chart-card">
           <h3>Hours per Activity</h3>
           {utilizationByHour.length === 0 ? (
-            <p style={{ color: '#94a3b8', padding: '20px 0', textAlign: 'center' }}>No data yet.</p>
+            <p style={{ color: 'var(--text-dim)', padding: '20px 0', textAlign: 'center' }}>No data yet.</p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={utilizationByHour} layout="vertical" margin={{ left: 20 }}>
@@ -239,7 +240,7 @@ export default function Schedule({ refreshKey = 0 }) {
         {loading ? <p>Loading...</p> : (
           <div>
             {schedule.length === 0 ? (
-              <p style={{ color: '#94a3b8' }}>No events on this date.</p>
+              <p style={{ color: 'var(--text-dim)' }}>No events on this date.</p>
             ) : schedule.map((ev) => (
               <div className="schedule-item" key={ev.id}>
                 <div className="schedule-time">

@@ -4,6 +4,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell
 } from 'recharts'
 import { getWorkLog, addWorkLog, deleteWorkLog } from '../utils/api'
+import { hoursLabel } from '../utils/chartLabels'
 import Collapsible from './Collapsible'
 import QuickEntry from './QuickEntry'
 import { parseQuickWork } from '../utils/quickCapture'
@@ -170,8 +171,8 @@ export default function WorkTracker({ refreshKey = 0 }) {
                 dataKey="value"
                 nameKey="name"
                 cx="50%" cy="50%"
-                outerRadius={100}
-                label={(e) => e.name}
+                outerRadius="72%"
+                label={hoursLabel}
               >
                 {hoursByProject.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
               </Pie>
@@ -212,7 +213,7 @@ export default function WorkTracker({ refreshKey = 0 }) {
             </thead>
             <tbody>
               {logs.length === 0 ? (
-                <tr><td colSpan="6" style={{ textAlign: 'center', color: '#94a3b8' }}>No work logged yet.</td></tr>
+                <tr><td colSpan="6" style={{ textAlign: 'center', color: 'var(--text-dim)' }}>No work logged yet.</td></tr>
               ) : logs.map((l) => (
                 <tr key={l.id}>
                   <td>{l.date}</td>
