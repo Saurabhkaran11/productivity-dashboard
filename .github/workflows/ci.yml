@@ -35,6 +35,11 @@ jobs:
           . venv/bin/activate
           python -c "import main, auth, rate_limit, google_integration, database; print('backend import OK')"
 
+      - name: Unit tests
+        run: |
+          . venv/bin/activate
+          python -m unittest discover -s tests -v
+
       - name: Start backend + smoke test /health
         run: |
           . venv/bin/activate
