@@ -1,7 +1,7 @@
 ## Variables for the AWS production deployment.
 ##
-## Copy this file to `terraform/terraform.tfvars` (or set on the CLI) and fill
-## in your own values. Run `terraform init && terraform apply` from this folder.
+## Copy `terraform.tfvars.example` to `terraform.tfvars` and fill in your own
+## values. Full steps are in the README under "Option C".
 
 variable "aws_region" {
   description = "AWS region to deploy into"
@@ -20,8 +20,14 @@ variable "image_uri" {
 }
 
 variable "secret_arn" {
-  description = "ARN of the Secrets Manager secret that holds DATABASE_URL + APP_SECRET etc."
+  description = "ARN of the Secrets Manager secret (same region) that holds the keys in app_secret_keys"
   type        = string
+}
+
+variable "app_secret_keys" {
+  description = "JSON keys to inject from secret_arn. Every key listed must exist in the secret or tasks will not start. Optional extras: ALLOWED_DOMAIN, CRON_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI."
+  type        = list(string)
+  default     = ["APP_SECRET", "CORS_ORIGINS", "FRONTEND_URL"]
 }
 
 variable "hosted_zone_id" {
@@ -35,8 +41,14 @@ variable "db_instance_class" {
   default     = "db.t3.micro"
 }
 
+variable "db_deletion_protection" {
+  description = "Block deletion of the database. Set to false and apply before running terraform destroy."
+  type        = bool
+  default     = true
+}
+
 variable "cpu" {
-  description = "Fargate CPU units (1 vCPU = 1000)"
+  description = "Fargate CPU units (1 vCPU = 1024)"
   type        = string
   default     = "512"
 }
@@ -48,7 +60,7 @@ variable "memory" {
 }
 
 variable "desired_count" {
-  description = "Number of Fargate tasks"
+  description = "Number of Fargate tasks. Keep at 1: every task runs the report scheduler, so more tasks can send duplicate emails."
   type        = number
   default     = 1
 }

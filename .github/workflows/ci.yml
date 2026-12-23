@@ -39,7 +39,8 @@ jobs:
         run: |
           . venv/bin/activate
           APP_SECRET=ci-test-secret FRONTEND_URL=http://localhost:3000 python -m uvicorn main:app --port 8000 &
-          npx --yes wait-on -t 20000 http://localhost:8000/health
+          # http-get: because /health only accepts GET (wait-on defaults to HEAD)
+          npx --yes wait-on -t 20000 http-get://127.0.0.1:8000/health
           curl -sf http://localhost:8000/health || exit 1
           echo 'OK smoke test'
 
@@ -66,3 +67,16 @@ jobs:
 
       - name: Lint if present
         run: npm run lint || echo "no lint script — skipping"
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false
+      - run: terraform validate
+      - run: terraform test # mocked AWS: no credentials needed

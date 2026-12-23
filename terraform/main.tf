@@ -5,9 +5,9 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
-    http = {
-      source  = "hashicorp/http"
-      version = "~> 3.4"
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
     }
   }
 }
@@ -16,16 +16,28 @@ provider "aws" {
   region = var.aws_region
 }
 
+data "aws_caller_identity" "current" {}
+
 # ---------------------------------------------------------------------------
-# 1. Read the application secrets (DATABASE_URL + other env vars) from Secrets
-#    Manager. They are injected into the Fargate task as environment variables.
+# 1. Secrets injected into the Fargate task as environment variables.
+#    - var.secret_arn: created by you, holds APP_SECRET, CORS_ORIGINS, ...
+#    - DATABASE_URL: created here, because only Terraform knows the RDS address.
+#    ECS reads both at task start. Your own secret's values never enter the
+#    Terraform state; the generated database password does, so keep state private.
 # ---------------------------------------------------------------------------
-data "aws_secretsmanager_secret_version" "app" {
-  secret_id = var.secret_arn
+resource "random_password" "db" {
+  length  = 32
+  special = false # keeps the password safe to embed in a URL
 }
 
-locals {
-  secret_map = jsondecode(data.aws_secretsmanager_secret_version.app.secret_string)
+resource "aws_secretsmanager_secret" "database_url" {
+  name_prefix = "mylife-database-url-"
+  description = "PostgreSQL connection string for MyLife (managed by Terraform)"
+}
+
+resource "aws_secretsmanager_secret_version" "database_url" {
+  secret_id     = aws_secretsmanager_secret.database_url.id
+  secret_string = "postgresql://${aws_db_instance.app.username}:${random_password.db.result}@${aws_db_instance.app.address}:${aws_db_instance.app.port}/${aws_db_instance.app.db_name}?sslmode=require"
 }
 
 # ---------------------------------------------------------------------------
@@ -83,7 +95,7 @@ resource "aws_security_group" "ecs" {
     from_port       = 8000
     to_port         = 8000
     protocol        = "tcp"
-    security_groups   = [aws_security_group.alb.id]
+    security_groups = [aws_security_group.alb.id]
   }
   egress {
     from_port   = 0
@@ -102,14 +114,41 @@ resource "aws_security_group" "rds" {
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
-    security_groups   = [aws_security_group.ecs.id]
+    security_groups = [aws_security_group.ecs.id]
   }
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
+}
+
+# ---------------------------------------------------------------------------
+# 3b. PostgreSQL in the private subnets, reachable only from the Fargate tasks.
+# ---------------------------------------------------------------------------
+resource "aws_db_subnet_group" "app" {
+  name       = "mylife-db"
+  subnet_ids = module.vpc.private_subnets
+}
+
+resource "aws_db_instance" "app" {
+  identifier     = "mylife-db"
+  engine         = "postgres"
+  engine_version = "16"
+  instance_class = var.db_instance_class
+
+  db_name  = "mylife"
+  username = "mylifeapp"
+  password = random_password.db.result
+  port     = 5432
+
+  allocated_storage = 20
+  storage_type      = "gp3"
+  storage_encrypted = true
+
+  db_subnet_group_name   = aws_db_subnet_group.app.name
+  vpc_security_group_ids = [aws_security_group.rds.id]
+  publicly_accessible    = false
+
+  backup_retention_period   = 7
+  deletion_protection       = var.db_deletion_protection
+  skip_final_snapshot       = false
+  final_snapshot_identifier = "mylife-db-final"
 }
 
 # ---------------------------------------------------------------------------
@@ -133,14 +172,16 @@ resource "aws_lb" "app" {
   load_balancer_type = "application"
   security_groups    = [aws_security_group.alb.id]
   subnets            = module.vpc.public_subnets
+
+  drop_invalid_header_fields = true
 }
 
 resource "aws_lb_target_group" "app" {
-  name     = "mylife-tg"
-  port     = 8000
-  protocol = "HTTP"
+  name        = "mylife-tg"
+  port        = 8000
+  protocol    = "HTTP"
   target_type = "ip"
-  vpc_id   = module.vpc.vpc_id
+  vpc_id      = module.vpc.vpc_id
 
   health_check {
     path                = "/health"
@@ -153,11 +194,11 @@ resource "aws_lb_target_group" "app" {
 }
 
 resource "aws_lb_listener" "https" {
-  load_balancer_arn = aws_lb.app.id
+  load_balancer_arn = aws_lb.app.arn
   port              = 443
   protocol          = "HTTPS"
-  ssl_policy        = "ELBSecurityPolicy-2016-08"
-  certificate_arn   = aws_acm_certificate.cert.arn
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  certificate_arn   = aws_acm_certificate_validation.cert.certificate_arn # waits until issued
 
   default_action {
     type             = "forward"
@@ -166,7 +207,7 @@ resource "aws_lb_listener" "https" {
 }
 
 resource "aws_lb_listener" "http" {
-  load_balancer_arn = aws_lb.app.id
+  load_balancer_arn = aws_lb.app.arn
   port              = 80
   protocol          = "HTTP"
 
@@ -188,13 +229,12 @@ resource "aws_ecs_cluster" "app" {
 }
 
 resource "aws_cloudwatch_log_group" "ecs" {
-  name = "/ecs/mylife"
+  name              = "/ecs/mylife"
+  retention_in_days = 30
 }
 
-resource "aws_iam_role" "ecs_task_execution" {
-  name = "mylife-ecs-exec"
-
-  assume_role_policy = jsonencode({
+locals {
+  ecs_assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
@@ -202,6 +242,18 @@ resource "aws_iam_role" "ecs_task_execution" {
       Action    = "sts:AssumeRole"
     }]
   })
+}
+
+# Used by ECS itself to pull the image, read secrets and write logs.
+resource "aws_iam_role" "ecs_task_execution" {
+  name               = "mylife-ecs-exec"
+  assume_role_policy = local.ecs_assume_role_policy
+}
+
+# Used by the application code. It calls no AWS APIs, so it has no permissions.
+resource "aws_iam_role" "ecs_task" {
+  name               = "mylife-ecs-task"
+  assume_role_policy = local.ecs_assume_role_policy
 }
 
 resource "aws_iam_role_policy" "ecs_task_execution" {
@@ -212,29 +264,29 @@ resource "aws_iam_role_policy" "ecs_task_execution" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect = "Allow"
-        Action = [
-          "logs:CreateLogStream",
-          "logs:PutLogEvents"
-        ]
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.ecs.arn}:*"
+      },
+      {
+        # Secrets using the default aws/secretsmanager key need no KMS grant.
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = [var.secret_arn, aws_secretsmanager_secret.database_url.arn]
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["ecr:GetAuthorizationToken"] # does not support resource scoping
         Resource = "*"
       },
       {
         Effect = "Allow"
         Action = [
-          "secretsmanager:GetSecretValue",
-          "kms:Decrypt"
-        ]
-        Resource = var.secret_arn
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "ecr:GetAuthorizationToken",
+          "ecr:BatchCheckLayerAvailability",
           "ecr:BatchGetImage",
           "ecr:GetDownloadUrlForLayer"
         ]
-        Resource = "*"
+        Resource = "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/*"
       }
     ]
   })
@@ -247,36 +299,33 @@ resource "aws_ecs_task_definition" "app" {
   cpu                      = var.cpu
   memory                   = var.memory
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
-  task_role_arn            = aws_iam_role.ecs_task_execution.arn
+  task_role_arn            = aws_iam_role.ecs_task.arn
   container_definitions = jsonencode([{
     name      = "mylife"
     image     = var.image_uri
     essential = true
-    port      = 8000
+    portMappings = [
+      { containerPort = 8000, protocol = "tcp" }
+    ]
     environment = [
       { name = "FRONTEND_DIST", value = "/app/frontend/dist" },
       { name = "PORT", value = "8000" }
     ]
-    secrets = [
-      { name = "DATABASE_URL",           valueFrom = "${var.secret_arn}:DATABASE_URL::" },
-      { name = "APP_SECRET",             valueFrom = "${var.secret_arn}:APP_SECRET::" },
-      { name = "CORS_ORIGINS",           valueFrom = "${var.secret_arn}:CORS_ORIGINS::" },
-      { name = "FRONTEND_URL",           valueFrom = "${var.secret_arn}:FRONTEND_URL::" },
-      { name = "ALLOWED_DOMAIN",         valueFrom = "${var.secret_arn}:ALLOWED_DOMAIN::" },
-      { name = "GOOGLE_CLIENT_ID",       valueFrom = "${var.secret_arn}:GOOGLE_CLIENT_ID::" },
-      { name = "GOOGLE_CLIENT_SECRET",   valueFrom = "${var.secret_arn}:GOOGLE_CLIENT_SECRET::" },
-      { name = "GOOGLE_REDIRECT_URI",    valueFrom = "${var.secret_arn}:GOOGLE_REDIRECT_URI::" },
-    ]
+    secrets = concat(
+      [{ name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn }],
+      [for key in var.app_secret_keys : { name = key, valueFrom = "${var.secret_arn}:${key}::" }]
+    )
     logConfiguration = {
       logDriver = "awslogs"
       options = {
-        awslogs-group         = "/ecs/mylife"
+        awslogs-group         = aws_cloudwatch_log_group.ecs.name
         awslogs-region        = var.aws_region
         awslogs-stream-prefix = "ecs"
       }
     }
     healthCheck = {
-      command     = ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      # python:3.12-slim has no curl, so use the interpreter that is already there.
+      command     = ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
       interval    = 30
       timeout     = 5
       retries     = 3
@@ -292,19 +341,32 @@ resource "aws_ecs_service" "app" {
   launch_type     = "FARGATE"
   desired_count   = var.desired_count
 
-  health_check_grace_period_seconds = 30
+  health_check_grace_period_seconds = 60
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
 
   load_balancer {
-    target_group_arn = aws_lb_target_group.app.id
+    target_group_arn = aws_lb_target_group.app.arn
     container_name   = "mylife"
     container_port   = 8000
   }
 
   network_configuration {
-    subnets            = module.vpc.private_subnets
-    security_groups    = [aws_security_group.ecs.id]
-    assign_public_ip   = false
+    subnets          = module.vpc.private_subnets
+    security_groups  = [aws_security_group.ecs.id]
+    assign_public_ip = false
   }
+
+  # ECS rejects a target group that has no listener yet, and tasks cannot start
+  # before the connection string and the permission to read it exist.
+  depends_on = [
+    aws_lb_listener.https,
+    aws_secretsmanager_secret_version.database_url,
+    aws_iam_role_policy.ecs_task_execution,
+  ]
 }
 
 # ---------------------------------------------------------------------------
@@ -337,6 +399,4 @@ resource "aws_route53_record" "app_alias" {
     zone_id                = aws_lb.app.zone_id
     evaluate_target_health = false
   }
-
-  depends_on = [aws_acm_certificate_validation.cert]
 }
