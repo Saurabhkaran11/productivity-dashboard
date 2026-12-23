@@ -1,0 +1,7 @@
+domain_name    = "mylife.example.com"
+hosted_zone_id = "Z0123456789EXAMPLE"
+image_uri      = "123456789012.dkr.ecr.us-east-1.amazonaws.com/mylife-dashboard:v1"
+secret_arn     = "arn:aws:secretsmanager:us-east-1:123456789012:secret:mylife-app-AbCdEf"
+
+# Optional: also inject Google OAuth settings (the keys must exist in the secret)
+# app_secret_keys = ["APP_SECRET", "CORS_ORIGINS", "FRONTEND_URL", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI"]
