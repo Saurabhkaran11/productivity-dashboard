@@ -1666,6 +1666,22 @@ def run_scheduled_automations_from_cron(
 
 _FRONTEND_DIST = os.environ.get("FRONTEND_DIST", os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"))
 
+
+def _resolve_static_file(path: str):
+    """Return the built frontend file for a URL path, or None.
+
+    The path comes straight from the request, so ``../``, absolute paths and
+    symlinks must never resolve to anything outside the frontend build.
+    """
+    root = os.path.realpath(_FRONTEND_DIST)
+    try:
+        candidate = os.path.realpath(os.path.join(root, path))
+        inside = os.path.commonpath([root, candidate]) == root
+    except ValueError:  # e.g. an embedded null byte
+        return None
+    return candidate if inside and os.path.isfile(candidate) else None
+
+
 if os.path.isdir(_FRONTEND_DIST):
     @app.get("/login", include_in_schema=False)
     def serve_login():
@@ -1679,7 +1695,7 @@ if os.path.isdir(_FRONTEND_DIST):
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa_fallback(path: str):
-        candidate = os.path.join(_FRONTEND_DIST, path)
-        if os.path.isfile(candidate):
+        candidate = _resolve_static_file(path)
+        if candidate:
             return FileResponse(candidate)
         return FileResponse(os.path.join(_FRONTEND_DIST, "index.html"))

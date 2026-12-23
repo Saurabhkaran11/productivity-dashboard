@@ -81,7 +81,40 @@ or with compose: `docker compose up -d`
 > **Important:** mount a persistent volume at `/data` (the DB lives at `/data/mylife.db`). Without it your users' data is lost on redeploys. SQLite comfortably handles a small community of users. If you expect heavy traffic, use the **AWS + PostgreSQL** recipe below instead.
 
 ### Option C — AWS (ECS Fargate + PostgreSQL + HTTPS) ← recommended for production
-See the `terraform/` folder. One `terraform apply` provisions: a VPC, an SSL certificate, an Application Load Balancer (HTTPS redirect), a **PostgreSQL** RDS, the ECS cluster running the container, Route 53 DNS, and CloudWatch logs. Set `DATABASE_URL` in AWS Secrets Manager instead of a mounted SQLite volume.
+The `terraform/` folder creates a two-AZ VPC, an Application Load Balancer with an ACM certificate and HTTPS redirect, an ECS Fargate service, a private **PostgreSQL** RDS instance, Route 53 DNS and CloudWatch logs. Terraform generates the database password and passes `DATABASE_URL` to the app through Secrets Manager.
+
+> **Status:** the configuration is validated in CI but has not been applied to a live AWS account. Review `terraform plan` first. The load balancer, NAT gateway, database and Fargate task all cost money while they run.
+
+You need an AWS account, Terraform 1.6+, Docker and a Route 53 hosted zone.
+
+1. Push the image to ECR (`--platform` matters on Apple Silicon, since Fargate runs x86 here):
+
+```bash
+export AWS_REGION=us-east-1
+export ECR=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com
+aws ecr create-repository --repository-name mylife-dashboard
+aws ecr get-login-password | docker login --username AWS --password-stdin $ECR
+docker build --platform linux/amd64 -t $ECR/mylife-dashboard:v1 .
+docker push $ECR/mylife-dashboard:v1
+```
+
+2. Create the app secret. Do not add `DATABASE_URL`; Terraform manages it.
+
+```bash
+aws secretsmanager create-secret --name mylife-app --secret-string "{\"APP_SECRET\":\"$(openssl rand -hex 32)\",\"CORS_ORIGINS\":\"https://mylife.example.com\",\"FRONTEND_URL\":\"https://mylife.example.com\"}"
+```
+
+3. Configure and apply:
+
+```bash
+cd terraform
+cp terraform.tfvars.example terraform.tfvars   # then edit it
+terraform init
+terraform plan
+terraform apply
+```
+
+For Google login or other optional settings, add the keys to the secret and list them in `app_secret_keys`. The Terraform state contains the database password, so never commit it. To tear everything down, set `db_deletion_protection = false`, apply, then run `terraform destroy`.
 
 ### Option B — Free-tier host (Render.com)
 
