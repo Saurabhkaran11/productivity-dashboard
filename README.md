@@ -49,6 +49,36 @@ Or run the single-server production mode (the built app is served by the backend
 
 Create an account on the login screen — your data is stored locally and linked to your account.
 
+## Try it with the demo account
+
+The demo account comes filled with sample data, so you can see every chart without typing anything in. Create it once, from the project folder:
+
+```bash
+cd backend && venv/bin/python seed_demo.py && cd ..
+./start.sh --prod   # then open http://localhost:8000
+```
+
+| Email | Password |
+|-------|----------|
+| `demo@example.com` | `demo-mylife` |
+
+| Page | What the sample data shows |
+|------|----------------------------|
+| Dashboard | Today's spending, focus time, tasks, agenda and progress charts |
+| Spending | 18 entries in 8 categories, spread over about 7 months, so you can compare the period filters |
+| To-Do List | 8 tasks: open and completed, all three priorities, with due dates |
+| Work Tracker | 9 entries across 2 projects over two weeks |
+| Schedule | 5 events today and 3 more over the next two days, some recurring |
+| Export | PDF and Excel reports built from the data above |
+| Quick capture | Type `$24 lunch` or `task Review report tomorrow` in the bar at the top |
+| Settings and accessibility | Text size, high contrast, dyslexia-friendly font, reduced motion, read aloud and voice navigation |
+
+**My Google and email reports** need your own Google or SMTP details, so the demo account leaves them unconnected.
+
+Run the script again at any time to reset the demo account with fresh dates. Other accounts are not touched.
+
+> **Local use only.** This login is public, so do not create it on a live site. The script stops if `DATABASE_URL` is set.
+
 ## Deploy so anyone in the world can use it
 
 The app is designed to run as **one Docker service** (backend serves the built frontend).
