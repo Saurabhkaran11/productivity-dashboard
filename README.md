@@ -317,7 +317,7 @@ To try it on your own computer, run `docker compose up -d` and open http://local
 
 1. Copy this project to your GitHub account.
 2. In Render, create a **Web Service** from it. Render finds the `Dockerfile` by itself.
-3. Add a **Persistent Disk** at `/data`. Check that your Render plan includes disks.
+3. Add a **Persistent Disk** at `/data`. This needs a paid service: free Render services cannot use disks, so SQLite data is lost when they restart. To stay on a free service, set `DATABASE_URL` to a PostgreSQL database instead.
 4. Add `APP_SECRET`, `CORS_ORIGINS` and `FRONTEND_URL` (see [Settings](#settings-reference)).
 5. Deploy, then share the link.
 
