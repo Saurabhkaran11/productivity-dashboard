@@ -20,6 +20,17 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// Tell AuthContext when the server rejects the current session, so the app
+// returns to the sign-in page. A wrong password sends no token, so it is ignored.
+api.interceptors.response.use(undefined, (error) => {
+  const token = localStorage.getItem('pd_token')
+  if (error.response?.status === 401 && token &&
+      error.config?.headers?.Authorization === `Bearer ${token}`) {
+    window.dispatchEvent(new Event('pd:session-expired'))
+  }
+  return Promise.reject(error)
+})
+
 // Auth
 export const register = (data) => api.post('/auth/register', data)
 export const login = (data) => api.post('/auth/login', data)

@@ -78,6 +78,14 @@ export default function Dashboard({ refreshKey = 0 }) {
     .sort((a, b) => (a.date < b.date ? -1 : 1))
 
   if (loading) return <div className="page-title">Loading...</div>
+  if (!summary) {
+    return (
+      <div className="card" role="alert">
+        <p>Your dashboard could not be loaded. Check your connection and try again.</p>
+        <button type="button" className="btn btn-primary" onClick={loadData}>Try again</button>
+      </div>
+    )
+  }
 
   const completedPct = summary.completed_todos + summary.pending_todos > 0
     ? Math.round((summary.completed_todos / (summary.completed_todos + summary.pending_todos)) * 100)
