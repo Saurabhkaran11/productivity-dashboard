@@ -4,6 +4,7 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend
 } from 'recharts'
 import { getTodos, addTodo, updateTodo, deleteTodo } from '../utils/api'
+import { countLabel } from '../utils/chartLabels'
 import Collapsible from './Collapsible'
 import QuickEntry from './QuickEntry'
 import { parseQuickTodo } from '../utils/quickCapture'
@@ -139,7 +140,7 @@ export default function TodoList({ refreshKey = 0 }) {
                 cx="50%" cy="50%"
                 innerRadius={60}
                 outerRadius={95}
-                label={(e) => `${e.name}: ${e.value}`}
+                label={countLabel}
               >
                 {progressData.map((_, i) => <Cell key={i} fill={PROGRESS_COLORS[i % PROGRESS_COLORS.length]} />)}
               </Pie>
@@ -147,7 +148,7 @@ export default function TodoList({ refreshKey = 0 }) {
               <Legend />
             </PieChart>
           </ResponsiveContainer>
-          <p style={{ textAlign: 'center', color: '#94a3b8', marginTop: 8, fontSize: 14 }}>
+          <p style={{ textAlign: 'center', color: 'var(--text-dim)', marginTop: 8, fontSize: 14 }}>
             {completionPct}% of tasks complete
           </p>
         </div>
@@ -162,7 +163,7 @@ export default function TodoList({ refreshKey = 0 }) {
                 nameKey="name"
                 cx="50%" cy="50%"
                 outerRadius={95}
-                label={(e) => `${e.name}: ${e.value}`}
+                label={countLabel}
               >
                 {priorityData.map((entry) => (
                   <Cell key={entry.name} fill={PRIORITY_COLORS[entry.name.toLowerCase()]} />
@@ -229,7 +230,7 @@ export default function TodoList({ refreshKey = 0 }) {
         {loading ? <p>Loading...</p> : (
           <div>
             {todos.length === 0 ? (
-              <p style={{ color: '#94a3b8' }}>No todos yet. Add your first task above.</p>
+              <p style={{ color: 'var(--text-dim)' }}>No todos yet. Add your first task above.</p>
             ) : todos.map((todo) => (
               <div key={todo.id} className={`todo-item ${todo.completed ? 'completed' : ''}`}>
                 <input

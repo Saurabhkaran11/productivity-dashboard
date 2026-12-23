@@ -9,6 +9,7 @@ import {
   Clock3, ListChecks, Timer, WalletCards,
 } from 'lucide-react'
 import { getSpending, getWorkLog, getSummary } from '../utils/api'
+import { countLabel, hoursLabel, percentLabel } from '../utils/chartLabels'
 import Collapsible from './Collapsible'
 
 const COLORS = ['#38bdf8', '#fbbf24', '#4ade80', '#a78bfa', '#f87171', '#22d3ee', '#fb923c', '#e879f9']
@@ -207,7 +208,7 @@ export default function Dashboard({ refreshKey = 0 }) {
                 cx="50%" cy="50%"
                 innerRadius={60}
                 outerRadius={95}
-                label={(e) => `${e.name}: ${e.value}`}
+                label={countLabel}
               >
                 <Cell fill="#4ade80" />
                 <Cell fill="#f87171" />
@@ -216,7 +217,7 @@ export default function Dashboard({ refreshKey = 0 }) {
               <Legend />
             </PieChart>
           </ResponsiveContainer>
-          <p style={{ textAlign: 'center', color: '#94a3b8', marginTop: 8, fontSize: 14 }}>
+          <p style={{ textAlign: 'center', color: 'var(--text-dim)', marginTop: 8, fontSize: 14 }}>
             {completedPct}% of all tasks complete
           </p>
         </div>
@@ -224,7 +225,7 @@ export default function Dashboard({ refreshKey = 0 }) {
         <div className="chart-card">
           <h3>Today's Schedule Utilization</h3>
           {scheduleUtilData.length === 0 ? (
-            <p style={{ color: '#94a3b8', padding: '40px 0', textAlign: 'center' }}>No events scheduled today.</p>
+            <p style={{ color: 'var(--text-dim)', padding: '40px 0', textAlign: 'center' }}>No events scheduled today.</p>
           ) : (
             <ResponsiveContainer width="100%" height={280}>
               <PieChart>
@@ -235,7 +236,7 @@ export default function Dashboard({ refreshKey = 0 }) {
                   cx="50%" cy="50%"
                   innerRadius={55}
                   outerRadius={90}
-                  label={(e) => `${e.name}`}
+                  label={hoursLabel}
                 >
                   {scheduleUtilData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Pie>
@@ -245,7 +246,7 @@ export default function Dashboard({ refreshKey = 0 }) {
             </ResponsiveContainer>
           )}
           {scheduleUtilData.length > 0 && (
-            <p style={{ textAlign: 'center', color: '#94a3b8', marginTop: 8, fontSize: 14 }}>
+            <p style={{ textAlign: 'center', color: 'var(--text-dim)', marginTop: 8, fontSize: 14 }}>
               {totalScheduledHours.toFixed(1)} hours scheduled ({scheduleUtilPct}% of day)
             </p>
           )}
@@ -261,8 +262,8 @@ export default function Dashboard({ refreshKey = 0 }) {
                 nameKey="name"
                 cx="50%"
                 cy="50%"
-                outerRadius={100}
-                label={(entry) => `${entry.name}`}
+                outerRadius="72%"
+                label={percentLabel}
               >
                 {spendingByCategory.map((_, i) => (
                   <Cell key={i} fill={COLORS[i % COLORS.length]} />

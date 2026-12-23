@@ -4,6 +4,7 @@ import {
   LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend
 } from 'recharts'
 import { getSpending, addSpending, deleteSpending } from '../utils/api'
+import { percentLabel } from '../utils/chartLabels'
 import Collapsible from './Collapsible'
 import QuickEntry from './QuickEntry'
 import { parseQuickSpending } from '../utils/quickCapture'
@@ -169,8 +170,8 @@ export default function SpendingTracker({ refreshKey = 0 }) {
                 dataKey="value"
                 nameKey="name"
                 cx="50%" cy="50%"
-                outerRadius={100}
-                label={(e) => e.name}
+                outerRadius="72%"
+                label={percentLabel}
               >
                 {byCategory.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
               </Pie>
@@ -244,7 +245,7 @@ export default function SpendingTracker({ refreshKey = 0 }) {
             </thead>
             <tbody>
               {entries.length === 0 ? (
-                <tr><td colSpan="5" style={{ textAlign: 'center', color: '#94a3b8' }}>No entries for this period.</td></tr>
+                <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-dim)' }}>No entries for this period.</td></tr>
               ) : entries.map((e) => (
                 <tr key={e.id}>
                   <td>{e.date}</td>
