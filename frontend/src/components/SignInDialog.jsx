@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { register, login, getGoogleUrl } from '../utils/api'
+import { register, login, getGoogleUrl, verifyEmail, resendCode, forgotPassword, resetPassword } from '../utils/api'
 import { useAuth } from '../context/AuthContext'
 
 function GoogleIcon() {
@@ -14,20 +14,61 @@ function GoogleIcon() {
   )
 }
 
-/** Sign in or create an account. `mode` is 'login', 'register' or null (closed). */
+const MIN_PASSWORD = 8
+
+const TITLES = {
+  login: 'Sign in',
+  register: 'Start your free trial',
+  verify: 'Check your email',
+  forgot: 'Reset your password',
+  sent: 'Check your email',
+  reset: 'Choose a new password',
+}
+const SUBMIT = {
+  login: 'Sign in',
+  register: 'Start free trial',
+  verify: 'Confirm email',
+  forgot: 'Send reset link',
+  reset: 'Save password',
+}
+
+/**
+ * Sign in, create an account, confirm an email or reset a password.
+ * `mode` is a key of TITLES, or null when the window is closed.
+ */
 export default function SignInDialog({ mode, setMode }) {
-  const { login: authLogin, sessionExpired } = useAuth()
+  const { login: authLogin, sessionExpired, resetToken } = useAuth()
   const ref = useRef(null)
-  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const titleRef = useRef(null)
+  const shown = useRef(mode)
+  const [form, setForm] = useState({ name: '', email: '', password: '', code: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState(sessionExpired ? 'Your session expired. Please sign in again.' : '')
+  const [msg, setMsg] = useState(sessionExpired ? 'You were signed out. Please sign in again.' : '')
 
   useEffect(() => {
     const dialog = ref.current
     if (mode && !dialog.open) dialog.showModal()
     if (!mode && dialog.open) dialog.close()
+    // Changing step replaces the button that was pressed, so move focus with it.
+    if (mode && shown.current && shown.current !== mode) {
+      (dialog.querySelector('form input') || titleRef.current).focus()
+    }
+    shown.current = mode
   }, [mode])
+
+  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  function goTo(next) {
+    setMode(next)
+    setError('')
+    setMsg('')
+  }
+
+  function showError(err) {
+    const detail = err.response?.data?.detail
+    setError(typeof detail === 'string' ? detail : err.response ? 'Fill in every field, then try again.' : 'MyLife could not be reached. Check your connection, then try again.')
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -35,16 +76,40 @@ export default function SignInDialog({ mode, setMode }) {
     setMsg('')
     setBusy(true)
     try {
-      if (mode === 'register') {
-        const res = await register(form)
-        authLogin(res.data.token, res.data.user)
+      const { name, email, password, code } = form
+      if (mode === 'forgot') {
+        await forgotPassword(email)
+        goTo('sent')
       } else {
-        const res = await login({ email: form.email, password: form.password })
-        authLogin(res.data.token, res.data.user)
+        const res = await (
+          mode === 'register' ? register({ name, email, password })
+            : mode === 'verify' ? verifyEmail({ email, code, password })
+              : mode === 'reset' ? resetPassword({ token: resetToken, password })
+                : login({ email, password })
+        )
+        if (res.data.verification_required) {
+          setForm({ ...form, code: '' })
+          goTo('verify')
+        } else {
+          authLogin(res.data.token, res.data.user)
+          return
+        }
       }
     } catch (err) {
-      const detail = err.response?.data?.detail
-      setError(Array.isArray(detail) ? 'Please fill all fields correctly.' : detail || 'Something went wrong.')
+      showError(err)
+    }
+    setBusy(false)
+  }
+
+  async function handleResend() {
+    setError('')
+    setMsg('')
+    setBusy(true)
+    try {
+      await resendCode(form.email)
+      setMsg('If a minute has passed since the last email, a new code is on its way.')
+    } catch (err) {
+      showError(err)
     }
     setBusy(false)
   }
@@ -70,80 +135,117 @@ export default function SignInDialog({ mode, setMode }) {
   }
 
   const isRegister = mode === 'register'
-
-  function switchMode() {
-    setMode(isRegister ? 'login' : 'register')
-    setError('')
-    setMsg('')
-  }
+  const isStart = isRegister || mode === 'login'
+  const newPassword = isRegister || mode === 'reset'
 
   return (
     <dialog className="auth" ref={ref} aria-labelledby="auth-title" onClose={() => setMode(null)}>
       <div className="auth-head">
-        <h2 id="auth-title">{isRegister ? 'Start your free trial' : 'Sign in'}</h2>
+        <h2 id="auth-title" ref={titleRef} tabIndex={mode === 'sent' ? -1 : undefined}>{TITLES[mode]}</h2>
         <button type="button" className="icon-btn" onClick={() => setMode(null)} aria-label="Close">
           <X size={20} aria-hidden="true" />
         </button>
       </div>
-      <p className="login-switch">
-        {isRegister ? 'Already have an account?' : 'New to MyLife?'}{' '}
-        <button type="button" className="link-btn" onClick={switchMode}>
-          {isRegister ? 'Sign in' : 'Start free trial'}
-        </button>
-      </p>
+
+      {isStart && (
+        <p className="login-switch">
+          {isRegister ? 'Already have an account?' : 'New to MyLife?'}{' '}
+          <button type="button" className="link-btn" onClick={() => goTo(isRegister ? 'login' : 'register')}>
+            {isRegister ? 'Sign in' : 'Start free trial'}
+          </button>
+        </p>
+      )}
+      {mode === 'verify' && (
+        <p className="login-switch">We sent an email to <strong>{form.email}</strong>. Enter the code from it.</p>
+      )}
+      {mode === 'forgot' && <p className="login-switch">Enter your account email and we will send you a link.</p>}
+      {mode === 'sent' && (
+        <p className="login-switch">
+          If <strong>{form.email}</strong> has an account, we sent it a link to choose a new password. The link works for 1 hour.
+        </p>
+      )}
+      {mode === 'reset' && <p className="login-switch">Saving it signs you out on every other device.</p>}
 
       {msg && <div className="alert info" role="status">{msg}</div>}
       {error && <div className="alert error" role="alert">{error}</div>}
 
-      <button type="button" className="btn btn-outline btn-block" onClick={handleGoogle} disabled={busy}>
-        <GoogleIcon /> Continue with Google
-      </button>
-      <div className="login-divider"><span>or use email</span></div>
+      {isStart && (
+        <>
+          <button type="button" className="btn btn-outline btn-block" onClick={handleGoogle} disabled={busy}>
+            <GoogleIcon /> Continue with Google
+          </button>
+          <div className="login-divider"><span>or use email</span></div>
+        </>
+      )}
 
-      <form onSubmit={handleSubmit}>
-        {isRegister && (
-          <div className="form-group">
-            <label htmlFor="login-name">Name</label>
-            <input
-              id="login-name"
-              type="text"
-              autoComplete="name"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
-          </div>
-        )}
-        <div className="form-group">
-          <label htmlFor="login-email">Email</label>
-          <input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-            placeholder="you@example.com"
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            type="password"
-            autoComplete={isRegister ? 'new-password' : 'current-password'}
-            aria-describedby={isRegister ? 'login-password-hint' : undefined}
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            required
-            minLength={6}
-          />
-          {isRegister && <small id="login-password-hint">Use at least 6 characters.</small>}
-        </div>
-        <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Please wait' : isRegister ? 'Start free trial' : 'Sign in'}
-        </button>
-      </form>
+      {SUBMIT[mode] && (
+        <form onSubmit={handleSubmit}>
+          {isRegister && (
+            <div className="form-group">
+              <label htmlFor="login-name">Name</label>
+              <input id="login-name" type="text" autoComplete="name" value={form.name} onChange={set('name')} required />
+            </div>
+          )}
+          {(isStart || mode === 'forgot') && (
+            <div className="form-group">
+              <label htmlFor="login-email">Email</label>
+              <input
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                value={form.email}
+                onChange={set('email')}
+                placeholder="you@example.com"
+                required
+              />
+            </div>
+          )}
+          {mode === 'verify' && (
+            <div className="form-group">
+              <label htmlFor="login-code">Code</label>
+              <input
+                id="login-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="\s*(\d\s*){8}"
+                title="The 8 digits from the email"
+                value={form.code}
+                onChange={set('code')}
+                required
+              />
+            </div>
+          )}
+          {(isStart || mode === 'reset') && (
+            <div className="form-group">
+              <label htmlFor="login-password">{mode === 'reset' ? 'New password' : 'Password'}</label>
+              <input
+                id="login-password"
+                type="password"
+                autoComplete={newPassword ? 'new-password' : 'current-password'}
+                aria-describedby={newPassword ? 'login-password-hint' : undefined}
+                value={form.password}
+                onChange={set('password')}
+                required
+                minLength={newPassword ? MIN_PASSWORD : undefined}
+              />
+              {newPassword && <small id="login-password-hint">Use at least {MIN_PASSWORD} characters.</small>}
+            </div>
+          )}
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+            {busy ? 'Please wait' : SUBMIT[mode]}
+          </button>
+        </form>
+      )}
+
+      {mode !== 'register' && (
+        <p className="auth-more">
+          {mode === 'login' && <button type="button" className="link-btn" onClick={() => goTo('forgot')}>Forgot password?</button>}
+          {mode === 'verify' && <button type="button" className="link-btn" onClick={handleResend} disabled={busy}>Send a new code</button>}
+          {mode === 'reset' && <button type="button" className="link-btn" onClick={() => goTo('forgot')}>Ask for a new link</button>}
+          {mode && mode !== 'login' && <button type="button" className="link-btn" onClick={() => goTo('login')}>Back to sign in</button>}
+        </p>
+      )}
     </dialog>
   )
 }

@@ -25,6 +25,8 @@ class SpendingTests(unittest.TestCase):
         database.init_db()
         self.today = datetime.now(timezone.utc).date()
         conn = database.get_db()
+        # PostgreSQL runs share one database, so clear what other tests left.
+        conn.cursor().execute("DELETE FROM spending WHERE user_id IN (1, 2)")
         for user_id, day in ((1, self.today), (1, self.today - timedelta(days=800)), (2, self.today)):
             conn.cursor().execute(
                 "INSERT INTO spending (user_id, amount, category, date) VALUES (?, 5, 'Food', ?)",
@@ -47,6 +49,7 @@ class SpendingTests(unittest.TestCase):
     def test_explicit_dates_override_the_period(self):
         self.assertEqual(len(self.get(start="2000-01-01")), 2)
 
+    @unittest.skipIf(database.DATABASE_URL, "PostgreSQL scans tiny tables whether or not an index exists")
     def test_user_queries_use_an_index(self):
         database.init_db()  # must be safe to run on every start
         conn = database.get_db()

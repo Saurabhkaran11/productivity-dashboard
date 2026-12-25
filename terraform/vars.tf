@@ -25,7 +25,7 @@ variable "secret_arn" {
 }
 
 variable "app_secret_keys" {
-  description = "JSON keys to inject from secret_arn. Every key listed must exist in the secret or tasks will not start. Optional extras: ADMIN_EMAILS, ALLOWED_DOMAIN, CRON_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI."
+  description = "JSON keys to inject from secret_arn. Every key listed must exist in the secret or tasks will not start. Optional extras: ADMIN_EMAILS, ALLOWED_DOMAIN, CRON_SECRET, ENCRYPTION_KEY, MAIL_HOST, MAIL_PORT, MAIL_USER, MAIL_PASSWORD, MAIL_FROM, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI."
   type        = list(string)
   default     = ["APP_SECRET", "CORS_ORIGINS", "FRONTEND_URL"]
 }

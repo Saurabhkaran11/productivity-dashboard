@@ -3,6 +3,20 @@ import { getMe } from '../utils/api'
 
 const AuthContext = createContext(null)
 
+// Links from the server carry their secret after #, which browsers never send
+// over the network. Read it once, then take it out of the address bar.
+const LINK = new URLSearchParams(window.location.hash.slice(1))
+const RESET_TOKEN = LINK.get('reset') || ''
+const GOOGLE_TOKEN = LINK.get('google_token')
+if (RESET_TOKEN || GOOGLE_TOKEN) {
+  window.history.replaceState({}, '', window.location.pathname)
+}
+if (RESET_TOKEN) {
+  // A reset ends every session, so show the reset form even when signed in.
+  localStorage.removeItem('pd_token')
+  localStorage.removeItem('pd_user')
+}
+
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('pd_token') || '')
   const [user, setUser] = useState(() => {
@@ -14,11 +28,13 @@ export function AuthProvider({ children }) {
   })
   const [loading, setLoading] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const [resetToken, setResetToken] = useState(RESET_TOKEN)
 
   const persist = useCallback((t, u) => {
     setToken(t)
     setUser(u)
     setSessionExpired(false)
+    setResetToken('')
     localStorage.setItem('pd_token', t)
     localStorage.setItem('pd_user', JSON.stringify(u))
   }, [])
@@ -43,10 +59,10 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('pd:session-expired', onExpired)
   }, [logout])
 
-  // Handle Google OAuth callback (token passed via ?google_token=...)
+  // Finish a Google sign-in, or a Google product connection.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const googleToken = params.get('google_token')
+    const googleToken = GOOGLE_TOKEN
     const googleProductConnected = params.get('google_connected')
     const cleanUrl = () => window.history.replaceState({}, '', window.location.pathname)
 
@@ -105,7 +121,7 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('storage', syncAuth)
   }, [])
 
-  const value = { token, user, login, logout, loading, sessionExpired }
+  const value = { token, user, login, logout, loading, sessionExpired, resetToken }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

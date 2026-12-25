@@ -3,6 +3,8 @@ import os
 import psycopg
 from psycopg.rows import dict_row
 
+from vault import encrypt_saved_secrets
+
 DB_PATH = os.environ.get("MYLIFE_DB", os.path.join(os.path.dirname(__file__), "data.db"))
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
@@ -29,6 +31,34 @@ TRAFFIC_TABLE = """
         PRIMARY KEY (day, browser, device, page)
     )
 """
+
+# One current code or link per account and purpose. Only a keyed hash is saved.
+ACCOUNT_TOKENS_TABLE = """
+    CREATE TABLE IF NOT EXISTS account_tokens (
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        purpose TEXT NOT NULL,
+        token_hash TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        sends INTEGER NOT NULL DEFAULT 0,
+        window_start INTEGER NOT NULL,
+        sent_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, purpose)
+    )
+"""
+
+
+def _account_security(c, has_column):
+    """Account columns and tables added in the account security update."""
+    if not has_column("session_version"):
+        c.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
+    if not has_column("email_verified"):
+        c.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
+        # Google had already confirmed these addresses.
+        c.execute("UPDATE users SET email_verified = 1 WHERE google_sub IS NOT NULL AND LOWER(google_email) = LOWER(email)")
+    c.execute(ACCOUNT_TOKENS_TABLE)
+    encrypt_saved_secrets(c)
+
 
 SQLITE_SCHEMAS = [
     """
@@ -368,6 +398,7 @@ def _pg_init(c):
         c.execute("ALTER TABLE users ADD COLUMN google_scopes TEXT DEFAULT ''")
     if not _pg_has_column(c, "users", "google_products"):
         c.execute("ALTER TABLE users ADD COLUMN google_products TEXT DEFAULT '[]'")
+    _account_security(c, lambda column: _pg_has_column(c, "users", column))
     c.execute(TRAFFIC_TABLE)
     for index in INDEXES:
         c.execute(index)
@@ -443,6 +474,7 @@ def init_db():
         c.execute("ALTER TABLE users ADD COLUMN google_scopes TEXT DEFAULT ''")
     if "google_products" not in user_cols:
         c.execute("ALTER TABLE users ADD COLUMN google_products TEXT DEFAULT '[]'")
+    _account_security(c, lambda column: column in user_cols)
     c.execute(TRAFFIC_TABLE)
     for index in INDEXES:
         c.execute(index)

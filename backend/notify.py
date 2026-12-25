@@ -1,4 +1,5 @@
 import smtplib
+import ssl
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.base import MIMEBase
@@ -28,7 +29,8 @@ def send_smtp(settings: dict, to: str, subject: str, body_html: str, attachment:
         msg.attach(part)
 
     with smtplib.SMTP(host, port, timeout=30) as server:
-        server.starttls()
+        # Check the server's certificate before sending the password to it.
+        server.starttls(context=ssl.create_default_context())
         server.login(user, password)
         server.sendmail(user, [to], msg.as_string())
 

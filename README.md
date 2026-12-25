@@ -4,7 +4,7 @@
 
 **One place for your money, tasks, work hours and daily plan.**
 
-**Contents:** [Description](#description) · [Features](#features) · [Tech stack](#tech-stack) · [Design guide](#design-guide) · [Use cases](#use-cases) · [How to use it](#how-to-use-it) · [Demo account](#demo-account) · [Connect Google](#connect-google-optional) · [Email reports](#email-reports-optional) · [Browser traffic](#browser-traffic-optional) · [Put it online](#put-it-online) · [Settings](#settings-reference) · [Security](#security) · [API](#api) · [Fix common problems](#fix-common-problems)
+**Contents:** [Description](#description) · [Features](#features) · [Tech stack](#tech-stack) · [Design guide](#design-guide) · [Use cases](#use-cases) · [How to use it](#how-to-use-it) · [Demo account](#demo-account) · [Connect Google](#connect-google-optional) · [Email reports](#email-reports-optional) · [Account emails](#account-emails) · [Browser traffic](#browser-traffic-optional) · [Put it online](#put-it-online) · [Settings](#settings-reference) · [Security](#security) · [API](#api) · [Fix common problems](#fix-common-problems)
 
 > **Tip:** commands are hidden to keep this page short. Click a line that starts with ▶ to open it.
 
@@ -218,7 +218,7 @@ cd frontend && npm run build
 
 ### Step 5: Create your account
 
-Click **Create Account**, then enter your name, email and a password of at least 6 characters. Your data stays in a file on your computer.
+Click **Create Account**, then enter your name, email and a password of at least 8 characters. Your data stays in a file on your computer.
 
 ### Step 6: Add your first items
 
@@ -313,11 +313,36 @@ MyLife can send reports through Gmail (after you connect Google) or through your
 | Outlook | `smtp.office365.com` | 587 |
 | Yahoo | `smtp.mail.yahoo.com` | 587 |
 
+## Account emails
+
+MyLife can confirm new email addresses and let people reset a forgotten password. **Set this up before real people sign up.** It needs one mail account that belongs to the site:
+
+1. Get SMTP details from your email provider.
+2. Add them to `backend/.env`, or to your hosting service:
+
+   ```
+   MAIL_HOST=smtp.example.com
+   MAIL_PORT=587
+   MAIL_USER=...
+   MAIL_PASSWORD=...
+   MAIL_FROM=MyLife <hello@example.com>
+   FRONTEND_URL=https://your-site.example.com
+   ```
+3. Restart the app.
+
+What changes when it is on:
+
+- **New accounts** must enter an 8-digit code from their email before they can sign in.
+- **Existing accounts** are signed out once, and get a code the next time they sign in. Accounts already linked to Google with the same email skip this.
+- **Forgot password?** sends a link that works once, for 1 hour. A new password signs out every other device.
+
+Without `MAIL_HOST`, sign-up works without a code and passwords cannot be reset. That is fine on your own computer, but not on a public site.
+
 ## Browser traffic (optional)
 
 This page shows how many people open MyLife in Chrome, Safari, Firefox and other browsers. Only administrators can see it.
 
-1. Create your MyLife account first. Sign-up does not check that an email is yours, so someone else could take an administrator email that has no account.
+1. Create your MyLife account first. Without [account emails](#account-emails), sign-up does not check that an email is yours, so someone else could take an administrator email that has no account.
 2. Add your email to `backend/.env`: `ADMIN_EMAILS=you@example.com`
 3. Restart the app, then sign out and sign in again. **Browser traffic** appears in the menu.
 
@@ -460,10 +485,12 @@ On your computer, put these in `backend/.env`. Online, add them in your hosting 
 
 | Name | What it does | If you leave it out |
 |---|---|---|
-| `APP_SECRET` | Protects sign-ins. **Always set your own online** | An unsafe test value |
+| `APP_SECRET` | Protects sign-ins. **A live site does not start without your own value** | An unsafe test value |
+| `ENCRYPTION_KEY` | Encrypts saved Google tokens and email passwords. Create it with `openssl rand -hex 32` | `APP_SECRET` is used |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Sends confirmation codes and password links | Emails are not confirmed and passwords cannot be reset |
 | `ADMIN_EMAILS` | Accounts that can open Browser traffic, separated by commas | Nobody can open it |
 | `CORS_ORIGINS` | Web addresses that may use the API, separated by commas | Local addresses |
-| `FRONTEND_URL` | Where to go after Google sign-in | `http://localhost:3000` |
+| `FRONTEND_URL` | Address of your site, used after Google sign-in and in password links | `http://localhost:3000` |
 | `DATABASE_URL` | PostgreSQL address | SQLite is used |
 | `MYLIFE_DB` | Where the SQLite file is saved | `backend/data.db` |
 | `ALLOWED_DOMAIN` | Lets only one email domain sign up, such as `your-company.com` | Anyone can sign up |
@@ -481,10 +508,15 @@ On your computer, put these in `backend/.env`. Online, add them in your hosting 
 |---|---|
 | **Private data** | You see only your own data |
 | **Safe passwords** | Passwords are never saved as plain text |
+| **Confirmed emails** | New accounts prove the address is theirs, when [account emails](#account-emails) are on |
+| **Password reset** | A link that works once, for 1 hour, and signs out every other device |
+| **Encrypted secrets** | Google tokens and email passwords are encrypted in the database, and never sent back to the browser |
 | **Sign-ins expire** | You sign in again after 7 days |
 | **Limited attempts** | Too many sign-in tries are blocked for a short time |
 | **Limited sign-ups** | `ALLOWED_DOMAIN` can limit accounts to one organization |
 | **Google permissions** | You choose which Google products to connect |
+
+**Keep your keys safe.** If you lose `ENCRYPTION_KEY`, people must reconnect Google and enter their email password again; nothing else is lost. To replace it, put the new key first and keep the old one: `ENCRYPTION_KEY=new,old`. Restart the app, then remove the old key. Database backups made before this version still hold the old unencrypted values, so delete them when you no longer need them.
 
 ## API
 
@@ -495,7 +527,7 @@ Start the app and open **http://localhost:8000/docs** to see and try every endpo
 
 | Area | Endpoints |
 |---|---|
-| Accounts | `/auth/register`, `/auth/login`, `/auth/me`, `/auth/google/url` |
+| Accounts | `/auth/register`, `/auth/login`, `/auth/verify`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/me`, `/auth/google/url` |
 | Your data | `/spending`, `/todos`, `/worklog`, `/schedule` |
 | Browser traffic | `/traffic` (counts a page view), `/admin/traffic` (administrators only) |
 | Summary | `/analytics/summary` |
