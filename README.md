@@ -130,7 +130,7 @@ MyLife is a web app that helps you keep track of your day. You write down what y
 - **Long date ranges:** the chart changes from days to months when the range is longer than about 3 months
 - **Saved choices:** the theme and text size are saved in the browser, so they do not follow you to another device
 - **One outside file:** the dyslexia-friendly font comes from a CDN (jsDelivr) and needs internet access
-- **Browsers:** the current colors, header and footer were tested in Chrome only. An earlier version of this design also passed in Safari and Firefox on a Mac. Test all three, and a real phone, before a public launch
+- **Browsers:** this design was tested in Chrome and Firefox on a Mac. Only an earlier version was tested in Safari. Test Safari and a real phone before a public launch
 
 ## Use cases
 

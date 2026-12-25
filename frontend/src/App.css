@@ -438,7 +438,8 @@ html.high-contrast .story {
 .story-bar .btn-outline:hover:not(:disabled) { background: var(--page); }
 .auth .btn-primary, .auth .btn-primary:hover:not(:disabled) { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .auth :focus-visible, .a11y-menu :focus-visible, .try :focus-visible { outline-color: var(--link); }
-.story-bar { position: sticky; top: 0; z-index: 20; height: var(--bar); background: var(--bar-bg); }
+/* The shadow covers a 1px gap that Firefox can leave above the bar while scrolling. */
+.story-bar { position: sticky; top: 0; z-index: 20; height: var(--bar); background: var(--bar-bg); box-shadow: 0 -0.125rem 0 var(--bar-bg); }
 .high-contrast .story-bar { border-bottom: 1px solid #000; }
 .story-bar .icon-btn { color: var(--on-page); }
 .story-bar .icon-btn:hover, .story-bar .icon-btn[aria-expanded="true"] { background: var(--page); color: var(--on-page); }
