@@ -1,15 +1,16 @@
-import React, { useState, useCallback, Suspense, lazy, useEffect } from 'react'
+import React, { useState, useCallback, useMemo, Suspense, lazy, useEffect } from 'react'
 import {
   LayoutDashboard, Wallet, ListTodo, Timer, CalendarDays,
-  FileDown, Settings, LogOut, Cloud, Menu, X,
+  ChartColumn, FileDown, Settings, LogOut, Cloud, Menu, X,
 } from 'lucide-react'
+import { recordView } from './utils/api'
 import { useAuth } from './context/AuthContext'
 import useVoice, { supportsVoiceInput } from './hooks/useVoice'
 import A11yBar from './components/A11yBar'
 import BrandMark from './components/BrandMark'
 import HelpOverlay from './components/HelpOverlay'
 import ExportSection from './components/ExportSection'
-import Login from './components/Login'
+import Landing from './components/Landing'
 import QuickCapture from './components/QuickCapture'
 
 // Pages load on first visit, which keeps the charts out of the sign-in bundle.
@@ -20,6 +21,8 @@ const WorkTracker = lazy(() => import('./components/WorkTracker'))
 const Schedule = lazy(() => import('./components/Schedule'))
 const SettingsPage = lazy(() => import('./components/SettingsPage'))
 const GooglePage = lazy(() => import('./components/GooglePage'))
+
+const TrafficPage = lazy(() => import('./components/TrafficPage'))
 
 const NAV_GROUPS = [
   [
@@ -35,7 +38,15 @@ const NAV_GROUPS = [
     { id: 'settings', label: 'Settings', icon: Settings },
   ],
 ]
-const NAV = NAV_GROUPS.flat()
+const ADMIN_NAV = [{ id: 'traffic', label: 'Browser traffic', icon: ChartColumn }]
+
+// Counts one visit per time the app is opened, and one view per page shown.
+let lastRecorded = null
+function recordPage(page) {
+  if (page === lastRecorded) return
+  recordView(page, lastRecorded === null).catch(() => {})
+  lastRecorded = page
+}
 
 const PAGE_VOICE_TEXT = {
   dashboard: 'You are on the Dashboard page. It shows your spending, work hours, and to-do progress at a glance.',
@@ -45,6 +56,7 @@ const PAGE_VOICE_TEXT = {
   schedule: 'You are on the Schedule page. Plan your day by adding events with a start and end time.',
   google: 'You are on the My Google page. See your Gmail inbox, Drive files, Sheets and Calendar all in one place.',
   export: 'You are on the Export page. Download your data as a PDF or Excel file.',
+  traffic: 'You are on the Browser traffic page. It shows which browsers and devices people use to open MyLife.',
   settings: 'You are on the Settings page. Connect Google, set up email reports, and change how the app looks for you.',
 }
 
@@ -62,9 +74,15 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKey)
   }, [navOpen])
 
+  const navGroups = useMemo(() => (user?.is_admin ? [...NAV_GROUPS, ADMIN_NAV] : NAV_GROUPS), [user?.is_admin])
+
+  useEffect(() => {
+    if (!loading) recordPage(user ? page : 'login')
+  }, [loading, user, page])
+
   const goToPage = useCallback((id) => {
-    if (NAV.some((n) => n.id === id)) setPage(id)
-  }, [])
+    if (navGroups.flat().some((n) => n.id === id)) setPage(id)
+  }, [navGroups])
 
   const announcePage = useCallback((id) => {
     return PAGE_VOICE_TEXT[id] || PAGE_VOICE_TEXT.dashboard
@@ -73,6 +91,7 @@ export default function App() {
   const voice = useVoice({
     onCommand: (cmd) => {
       const match = [
+        ...(user?.is_admin ? [['traffic', /traffic|browser/]] : []),
         ['dashboard', /dashboard|home/],
         ['spending', /spending|money|expense/],
         ['todos', /to[- ]do|todo|task/],
@@ -99,7 +118,7 @@ export default function App() {
 
   const handleAnnounce = useCallback(() => {
     if (!user) {
-      voice.speak('Welcome to MyLife. Sign in with your email, or create a free account, to start tracking your day.')
+      voice.speak('Welcome to MyLife. This page follows one ordinary day and shows how MyLife keeps your spending, hours, tasks and plans together. To try it without an account, choose Try the demo. To begin, choose Start free trial or Sign in.')
       return
     }
     voice.speak(announcePage(page))
@@ -124,7 +143,7 @@ export default function App() {
   if (!user) {
     return (
       <>
-        <Login tools={tools} />
+        <Landing tools={tools} />
         {help}
       </>
     )
@@ -139,6 +158,7 @@ export default function App() {
       case 'schedule': return <Schedule refreshKey={dataVersion} />
       case 'google': return <GooglePage />
       case 'export': return <ExportSection />
+      case 'traffic': return <TrafficPage />
       case 'settings': return <SettingsPage onOpenGoogle={() => goToPage('google')} />
       default: return <Dashboard onNavigate={goToPage} />
     }
@@ -151,7 +171,7 @@ export default function App() {
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
         <nav className={`sidebar ${navOpen ? 'is-open' : ''}`} id="main-nav" aria-label="Main">
           <div className="brand"><BrandMark /> MyLife</div>
-          {NAV_GROUPS.map((group, i) => (
+          {navGroups.map((group, i) => (
             <ul key={i}>
               {group.map(({ id, label, icon: Icon }) => (
                 <li key={id}>

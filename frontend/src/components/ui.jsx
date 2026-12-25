@@ -120,9 +120,10 @@ function assignLanes(events) {
   })
 }
 
-/** The day drawn to scale: events as blocks, with a marker for the current time. */
-export function DayStrip({ events, showNow }) {
-  const now = useNowMinutes(showNow)
+/** The day drawn to scale: events as blocks, with a marker for the current time (or for `at`, in minutes). */
+export function DayStrip({ events, showNow, at: fixedNow }) {
+  const clock = useNowMinutes(showNow && fixedNow === undefined)
+  const now = fixedNow ?? clock
   const sorted = [...events].sort((a, b) => (a.start_time < b.start_time ? -1 : 1))
   const placed = assignLanes(sorted)
   const from = Math.floor(Math.min(7 * 60, ...placed.map((p) => p.start)) / 60)

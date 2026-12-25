@@ -5,6 +5,7 @@ import { todayIso } from '../utils/quickCapture'
 import { hours, plural, sumBy, tableDay } from '../utils/format'
 import { useConfirm } from './ConfirmDialog'
 import DailyChart from './DailyChart'
+import DonutChart from './DonutChart'
 import {
   DeleteButton, LoadError, PageHeader, Panel, RankedBars, Stats,
 } from './ui'
@@ -127,6 +128,12 @@ export default function WorkTracker({ refreshKey = 0 }) {
       <div className="grid-2">
         <Panel title="Hours over time">
           <DailyChart data={byDate} format={hours} series="Worked" tone={2} empty="No hours logged yet." />
+        </Panel>
+        <Panel title="Hours trend">
+          <DailyChart kind="line" data={byDate} format={hours} series="Worked" tone={2} empty="No hours logged yet." />
+        </Panel>
+        <Panel title="Share by project">
+          <DonutChart data={byProject} format={hours} center={hours(totalHours)} centerLabel="logged" empty="No hours logged yet." />
         </Panel>
         <Panel title="Hours by project">
           <RankedBars data={byProject} format={hours} empty="No hours logged yet." />

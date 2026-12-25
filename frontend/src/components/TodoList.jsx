@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react'
 import { Plus } from 'lucide-react'
 import { getTodos, addTodo, updateTodo, deleteTodo } from '../utils/api'
-import { byDueDate, shortDay } from '../utils/format'
+import { byDueDate, plural, shortDay } from '../utils/format'
 import { todayIso } from '../utils/quickCapture'
 import { useConfirm } from './ConfirmDialog'
+import DonutChart from './DonutChart'
+import SeriesBars from './SeriesBars'
 import {
   DeleteButton, Empty, LoadError, PageHeader, Panel, Stats,
 } from './ui'
@@ -91,6 +93,14 @@ export default function TodoList({ refreshKey = 0 }) {
   const done = todos.filter((t) => t.completed)
   const overdueCount = open.filter(isOverdue).length
   const completionPct = todos.length ? Math.round((done.length / todos.length) * 100) : 0
+  const priorityRows = PRIORITIES.map((priority) => {
+    const all = todos.filter((t) => t.priority === priority)
+    return {
+      name: priority[0].toUpperCase() + priority.slice(1),
+      total: all.length,
+      completed: all.filter((t) => t.completed).length,
+    }
+  })
   const visible = [...{ open, done, all: todos }[filter]]
     .sort((a, b) => Number(a.completed) - Number(b.completed) || byDueDate(a, b))
 
@@ -178,23 +188,59 @@ export default function TodoList({ refreshKey = 0 }) {
           )}
         </Panel>
 
-        <Panel title="Progress by priority">
-          <ul className="progress-list">
-            {PRIORITIES.map((priority) => {
-              const all = todos.filter((t) => t.priority === priority)
-              const finished = all.filter((t) => t.completed).length
-              return (
-                <li key={priority}>
-                  <span className={`priority priority-${priority}`}>{priority}</span>
-                  <span>{all.length ? `${finished} of ${all.length} done` : 'No tasks'}</span>
-                  <span className="ranked-track" aria-hidden="true">
-                    <span style={{ width: `${all.length ? (finished / all.length) * 100 : 0}%` }} />
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </Panel>
+        <div>
+          <Panel title="Completion">
+            <DonutChart
+              data={[{ name: 'Completed', value: done.length }, { name: 'Open', value: open.length }]}
+              colors={{ Completed: 'var(--data-1)', Open: 'var(--mute)' }}
+              order={['Completed', 'Open']}
+              format={(value) => plural(value, 'task')}
+              center={`${completionPct}%`}
+              centerLabel="done"
+              empty="No tasks yet."
+            />
+          </Panel>
+          <Panel title="Tasks by priority">
+            <DonutChart
+              data={priorityRows.map((row) => ({ name: row.name, value: row.total }))}
+              colors={{ High: 'var(--danger-fill)', Medium: 'var(--warn-fill)', Low: 'var(--mute)' }}
+              order={['High', 'Medium', 'Low']}
+              format={(value) => plural(value, 'task')}
+              center={todos.length}
+              centerLabel={todos.length === 1 ? 'task' : 'tasks'}
+              empty="No tasks yet."
+            />
+          </Panel>
+          <Panel title="Total and completed">
+            {todos.length === 0 ? <Empty>No tasks yet.</Empty> : (
+              <SeriesBars
+                data={priorityRows}
+                series={[
+                  { key: 'total', label: 'Total', color: 'var(--mute)' },
+                  { key: 'completed', label: 'Completed', color: 'var(--data-1)' },
+                ]}
+                height={200}
+              />
+            )}
+          </Panel>
+          <Panel title="Progress by priority">
+            <ul className="progress-list">
+              {PRIORITIES.map((priority) => {
+                const all = todos.filter((t) => t.priority === priority)
+                const finished = all.filter((t) => t.completed).length
+                return (
+                  <li key={priority}>
+                    <span className={`priority priority-${priority}`}>{priority}</span>
+                    <span>{all.length ? `${finished} of ${all.length} done` : 'No tasks'}</span>
+                    <span className="ranked-track" aria-hidden="true">
+                      <span style={{ width: `${all.length ? (finished / all.length) * 100 : 0}%` }} />
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </Panel>
+        </div>
       </div>
     </>
   )

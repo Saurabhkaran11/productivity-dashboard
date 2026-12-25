@@ -6,11 +6,10 @@ const STORAGE_KEY = 'pd_ui_settings'
 
 export const THEMES = {
   light: 'Light',
-  midnight: 'Dark',
-  ocean: 'Ocean',
+  silver: 'Silver',
   sunset: 'Sunset',
   forest: 'Forest',
-  lavender: 'Lavender',
+  honey: 'Honey',
   candy: 'Candy',
 }
 
@@ -24,10 +23,13 @@ const DEFAULTS = {
   voice: false,
 }
 
+// Themes that were replaced, so a saved choice still opens the closest one.
+const RENAMED = { midnight: 'light', ocean: 'silver', graphite: 'silver', lavender: 'honey' }
+
 function loadSettings() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
-    return { ...DEFAULTS, ...raw }
+    return { ...DEFAULTS, ...raw, theme: RENAMED[raw.theme] || raw.theme || DEFAULTS.theme }
   } catch {
     return { ...DEFAULTS }
   }

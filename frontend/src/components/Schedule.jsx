@@ -4,6 +4,7 @@ import { getSchedule, addSchedule, deleteSchedule } from '../utils/api'
 import { todayIso } from '../utils/quickCapture'
 import { eventHours, fullDay, hours, sumBy } from '../utils/format'
 import { useConfirm } from './ConfirmDialog'
+import DonutChart from './DonutChart'
 import {
   DayStrip, DeleteButton, Empty, LoadError, PageHeader, Panel, RankedBars, Stats,
 } from './ui'
@@ -179,9 +180,14 @@ export default function Schedule({ refreshKey = 0 }) {
             </ul>
           )}
         </Panel>
-        <Panel title="Time by activity">
-          <RankedBars data={byActivity} format={hours} empty="Nothing booked on this day." />
-        </Panel>
+        <div>
+          <Panel title="Share of booked time">
+            <DonutChart data={byActivity} format={hours} center={hours(booked)} centerLabel="booked" empty="Nothing booked on this day." />
+          </Panel>
+          <Panel title="Hours per activity">
+            <RankedBars data={byActivity} format={hours} empty="Nothing booked on this day." />
+          </Panel>
+        </div>
       </div>
     </>
   )

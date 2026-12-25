@@ -3,7 +3,9 @@ import { getSpending, getSummary, getTodos, getWorkLog } from '../utils/api'
 import {
   byDueDate, eventHours, hours, money, moneyShort, plural, shortDay, sumBy,
 } from '../utils/format'
+import { EXPENSE_CATEGORIES } from '../utils/quickCapture'
 import DailyChart from './DailyChart'
+import DonutChart from './DonutChart'
 import {
   DayStrip, Empty, LoadError, PageHeader, Panel, RankedBars, Stats,
 } from './ui'
@@ -71,6 +73,11 @@ export default function Dashboard({ refreshKey = 0, onNavigate }) {
 
   const open = todos.filter((todo) => !todo.completed)
   const overdue = open.filter((todo) => todo.due_date && todo.due_date < todayIso)
+  const byCategory = sumBy(spending, 'category', 'amount')
+  const byDay = sumBy(spending, 'date', 'amount')
+  const hoursByDay = sumBy(recentWork, 'date', 'hours')
+  const byActivity = sumBy(events.map((event) => ({ ...event, hours: eventHours(event) })), 'title', 'hours')
+  const booked = byActivity.reduce((sum, activity) => sum + activity.value, 0)
   const nextTasks = [...open].sort(byDueDate).slice(0, 5)
 
   return (
@@ -123,16 +130,63 @@ export default function Dashboard({ refreshKey = 0, onNavigate }) {
           action={<button type="button" className="link-btn" onClick={() => onNavigate('spending')}>View spending</button>}
         >
           <RankedBars
-            data={sumBy(spending, 'category', 'amount')}
+            data={byCategory}
             format={money}
             limit={5}
             empty="No spending recorded this month."
           />
         </Panel>
 
+      </div>
+
+      <div className="grid-3">
+        <Panel title="Task progress" note="All tasks">
+          <DonutChart
+            data={[{ name: 'Completed', value: todos.length - open.length }, { name: 'Open', value: open.length }]}
+            colors={{ Completed: 'var(--data-1)', Open: 'var(--mute)' }}
+            order={['Completed', 'Open']}
+            format={(value) => plural(value, 'task')}
+            center={`${todos.length ? Math.round(((todos.length - open.length) / todos.length) * 100) : 0}%`}
+            centerLabel="done"
+            empty="No tasks yet."
+          />
+        </Panel>
+        <Panel title="Time booked" note="Today">
+          <DonutChart
+            data={byActivity}
+            format={hours}
+            center={hours(booked)}
+            centerLabel={`${Math.round((booked / 24) * 100)}% of day`}
+            empty="Nothing is scheduled today."
+          />
+        </Panel>
+        <Panel title="Spending share" note="This month">
+          <DonutChart
+            data={byCategory}
+            order={EXPENSE_CATEGORIES}
+            format={money}
+            center={moneyShort(monthTotal)}
+            centerLabel="spent"
+            empty="No spending recorded this month."
+          />
+        </Panel>
+      </div>
+
+      <div className="grid-2">
+        <Panel title="Spending trend" note="This month">
+          <DailyChart
+            kind="area"
+            data={byDay}
+            format={money}
+            axisFormat={moneyShort}
+            series="Spent"
+            empty="No spending recorded this month."
+          />
+        </Panel>
+
         <Panel title="Daily spending" note="This month">
           <DailyChart
-            data={sumBy(spending, 'date', 'amount')}
+            data={byDay}
             format={money}
             axisFormat={moneyShort}
             series="Spent"
@@ -142,7 +196,18 @@ export default function Dashboard({ refreshKey = 0, onNavigate }) {
 
         <Panel title="Hours worked" note="Last 14 days">
           <DailyChart
-            data={sumBy(recentWork, 'date', 'hours')}
+            data={hoursByDay}
+            format={hours}
+            series="Worked"
+            tone={2}
+            empty="No hours logged in the last 14 days."
+          />
+        </Panel>
+
+        <Panel title="Hours trend" note="Last 14 days">
+          <DailyChart
+            kind="line"
+            data={hoursByDay}
             format={hours}
             series="Worked"
             tone={2}

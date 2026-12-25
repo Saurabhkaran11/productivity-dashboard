@@ -5,6 +5,7 @@ import { EXPENSE_CATEGORIES, todayIso } from '../utils/quickCapture'
 import { money, moneyShort, plural, sumBy, tableDay } from '../utils/format'
 import { useConfirm } from './ConfirmDialog'
 import DailyChart from './DailyChart'
+import DonutChart from './DonutChart'
 import {
   DeleteButton, LoadError, PageHeader, Panel, RankedBars, Stats,
 } from './ui'
@@ -83,6 +84,7 @@ export default function SpendingTracker({ refreshKey = 0 }) {
   }
 
   const periodText = PERIODS.find((p) => p.id === period).text
+  const noSpending = `No spending recorded ${periodText}.`
   const total = entries.reduce((sum, e) => sum + e.amount, 0)
   const byCategory = sumBy(entries, 'category', 'amount')
   const byDate = sumBy(entries, 'date', 'amount')
@@ -140,12 +142,22 @@ export default function SpendingTracker({ refreshKey = 0 }) {
         ]}
       />
 
+      <Panel title={period === 'yearly' ? 'Spending totals' : 'Spending per day'}>
+        <DailyChart data={byDate} format={money} axisFormat={moneyShort} series="Spent" empty={noSpending} />
+      </Panel>
+
       <div className="grid-2">
         <Panel title="Spending over time">
-          <DailyChart data={byDate} format={money} axisFormat={moneyShort} series="Spent" height={290} empty={`No spending recorded ${periodText}.`} />
+          <DailyChart kind="area" data={byDate} format={money} axisFormat={moneyShort} series="Spent" empty={noSpending} />
+        </Panel>
+        <Panel title="Spending trend">
+          <DailyChart kind="line" data={byDate} format={money} axisFormat={moneyShort} series="Spent" empty={noSpending} />
+        </Panel>
+        <Panel title="Share by category">
+          <DonutChart data={byCategory} order={EXPENSE_CATEGORIES} format={money} center={moneyShort(total)} centerLabel="spent" empty={noSpending} />
         </Panel>
         <Panel title="Spending by category">
-          <RankedBars data={byCategory} format={money} empty={`No spending recorded ${periodText}.`} />
+          <RankedBars data={byCategory} format={money} empty={noSpending} />
         </Panel>
       </div>
 

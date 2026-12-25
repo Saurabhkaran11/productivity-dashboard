@@ -12,10 +12,10 @@ export const GOOGLE_PRODUCT_ICONS = {
 
 export const GOOGLE_PRODUCT_ACCENTS = {
   gmail: '#ea4335',
-  calendar: '#4285f4',
+  calendar: '#cf9500',
   drive: '#34a853',
   sheets: '#0f9d58',
-  tasks: '#4285f4',
+  tasks: '#86a610',
 }
 
 export function getGoogleProductIcon(product) {

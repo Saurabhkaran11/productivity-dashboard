@@ -17,6 +17,19 @@ INDEXES = [
     "CREATE INDEX IF NOT EXISTS idx_schedule_user_date ON schedule (user_id, date)",
 ]
 
+# Daily browser totals. The same statement works in SQLite and PostgreSQL.
+TRAFFIC_TABLE = """
+    CREATE TABLE IF NOT EXISTS traffic (
+        day TEXT NOT NULL,
+        browser TEXT NOT NULL,
+        device TEXT NOT NULL,
+        page TEXT NOT NULL,
+        visits INTEGER NOT NULL DEFAULT 0,
+        views INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, browser, device, page)
+    )
+"""
+
 SQLITE_SCHEMAS = [
     """
     CREATE TABLE IF NOT EXISTS users (
@@ -355,6 +368,7 @@ def _pg_init(c):
         c.execute("ALTER TABLE users ADD COLUMN google_scopes TEXT DEFAULT ''")
     if not _pg_has_column(c, "users", "google_products"):
         c.execute("ALTER TABLE users ADD COLUMN google_products TEXT DEFAULT '[]'")
+    c.execute(TRAFFIC_TABLE)
     for index in INDEXES:
         c.execute(index)
     c.connection.commit()
@@ -429,6 +443,7 @@ def init_db():
         c.execute("ALTER TABLE users ADD COLUMN google_scopes TEXT DEFAULT ''")
     if "google_products" not in user_cols:
         c.execute("ALTER TABLE users ADD COLUMN google_products TEXT DEFAULT '[]'")
+    c.execute(TRAFFIC_TABLE)
     for index in INDEXES:
         c.execute(index)
     conn.commit()
