@@ -5,17 +5,17 @@ const SettingsContext = createContext(null)
 const STORAGE_KEY = 'pd_ui_settings'
 
 export const THEMES = {
-  midnight: 'Midnight',
+  light: 'Light',
+  midnight: 'Dark',
   ocean: 'Ocean',
   sunset: 'Sunset',
   forest: 'Forest',
   lavender: 'Lavender',
   candy: 'Candy',
-  light: 'Light',
 }
 
 const DEFAULTS = {
-  theme: 'midnight',
+  theme: 'light',
   fontSize: 1,          // 0.85 / 1 / 1.15 / 1.3
   highContrast: false,
   dyslexiaFont: false,
@@ -48,7 +48,7 @@ export function SettingsProvider({ children }) {
   useEffect(() => {
     const root = document.documentElement
     root.style.setProperty('--font-scale', settings.fontSize)
-    root.setAttribute('data-theme', THEMES[settings.theme] ? settings.theme : 'midnight')
+    root.setAttribute('data-theme', THEMES[settings.theme] ? settings.theme : 'light')
     root.classList.toggle('high-contrast', settings.highContrast)
     root.classList.toggle('dyslexia-font', settings.dyslexiaFont)
     root.classList.toggle('big-buttons', settings.bigButtons)

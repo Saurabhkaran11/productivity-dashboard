@@ -4,7 +4,7 @@
 
 **One place for your money, tasks, work hours and daily plan.**
 
-**Contents:** [Description](#description) · [Features](#features) · [Tech stack](#tech-stack) · [Use cases](#use-cases) · [How to use it](#how-to-use-it) · [Demo account](#demo-account) · [Connect Google](#connect-google-optional) · [Email reports](#email-reports-optional) · [Put it online](#put-it-online) · [Settings](#settings-reference) · [Security](#security) · [API](#api) · [Fix common problems](#fix-common-problems)
+**Contents:** [Description](#description) · [Features](#features) · [Tech stack](#tech-stack) · [Design guide](#design-guide) · [Use cases](#use-cases) · [How to use it](#how-to-use-it) · [Demo account](#demo-account) · [Connect Google](#connect-google-optional) · [Email reports](#email-reports-optional) · [Put it online](#put-it-online) · [Settings](#settings-reference) · [Security](#security) · [API](#api) · [Fix common problems](#fix-common-problems)
 
 > **Tip:** commands are hidden to keep this page short. Click a line that starts with ▶ to open it.
 
@@ -47,7 +47,7 @@ MyLife is a web app that helps you keep track of your day. You write down what y
 | **High contrast** | Makes text easier to see |
 | **Dyslexia-friendly font** | Changes to a font that some people find easier to read |
 | **Big buttons** | Makes buttons easier to press |
-| **Reduce movement** | Turns off the 3D background motion |
+| **Reduce movement** | Turns off transitions |
 | **Read aloud** | Reads the page to you |
 | **Voice navigation** | Opens a page when you say its name, such as "Spending" |
 
@@ -55,15 +55,15 @@ MyLife is a web app that helps you keep track of your day. You write down what y
 
 ### Frontend (what you see)
 
-| Technology | Used for |
-|---|---|
-| React 18 | Building the pages |
-| Vite 8 | Running and building the frontend |
-| Recharts | Charts |
-| three.js with React Three Fiber | The 3D background |
-| axios | Talking to the backend |
-| lucide-react | Icons |
-| CSS | Colors, layout and themes |
+- **React 18:** builds the pages
+- **Vite 8:** runs and builds the frontend
+- **Plain CSS:** all styles are in one file, `frontend/src/App.css`. There is no Tailwind, Sass or component library
+- **CSS variables:** hold every theme color, so a theme is one short block of values
+- **CSS Grid and Flexbox:** arrange the pages on wide and narrow screens
+- **Hanken Grotesk:** the typeface, bundled with the app through Fontsource
+- **Recharts:** the charts over time. The ranked bars and the day timeline are plain HTML and CSS
+- **lucide-react:** icons
+- **axios:** talks to the backend
 
 ### Backend (what works behind the scenes)
 
@@ -98,6 +98,31 @@ MyLife is a web app that helps you keep track of your day. You write down what y
 | Docker | Packing the whole app into one container |
 | Terraform | Creating the AWS setup (tested with a simulated AWS, not yet used on a real account) |
 | GitHub Actions | Checking every change automatically |
+
+## Design guide
+
+### Design style
+
+- **Simple and calm:** no gradients, glow or 3D effects. The numbers come first
+- **Easy to scan:** each page shows key figures, then charts, then the full list
+- **One main color:** petrol. Red means overdue, high priority, an error or a delete
+- **Day timeline:** the Dashboard and Schedule draw your day to scale, with a "Now" marker
+- **Light by default:** Dark, Ocean, Sunset, Forest, Lavender and Candy are in Settings
+- **Simple words:** a button says what it does, such as "Save expense"
+
+### Good to know before you change the design
+
+- **Use the color variables.** Write `var(--accent)`, not `#0b5c63`. A fixed color will not follow the theme
+- **Check every theme.** There are 7 themes plus high contrast. Normal text needs a contrast of at least 4.5 to 1
+- **Use `rem` for text and spacing.** The text size setting does not change text set in `px`
+- **Reuse the shared parts.** Page headers, panels, figures and ranked bars are in `components/ui.jsx`. The delete question is in `components/ConfirmDialog.jsx`
+- **Keep Recharts out of `ui.jsx`.** The first page loads that file, so charts there would slow down sign-in. Use `components/DailyChart.jsx`
+- **Give icon buttons a name.** Add an `aria-label` so screen readers can read them
+- **Check small screens.** The menu becomes a drawer at 900px wide and below
+- **Long date ranges:** the chart changes from days to months when the range is longer than about 3 months
+- **Saved choices:** the theme and text size are saved in the browser, so they do not follow you to another device
+- **One outside file:** the dyslexia-friendly font comes from a CDN (jsDelivr) and needs internet access
+- **Browsers:** the design was tested in Chromium only. Test Safari and Firefox before a public launch
 
 ## Use cases
 

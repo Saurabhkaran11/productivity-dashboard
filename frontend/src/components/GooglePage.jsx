@@ -10,6 +10,7 @@ import {
   listGoogleTasks, addGoogleTask, updateGoogleTask,
 } from '../utils/api'
 import Collapsible from './Collapsible'
+import { PageHeader } from './ui'
 import GoogleConnectionManager from './GoogleConnectionManager'
 
 const TABS = [
@@ -249,7 +250,7 @@ export default function GooglePage() {
                       {m.subject}
                       {m.unread && <span className="mail-unread-badge">unread</span>}
                     </div>
-                    <div className="google-item-meta">{m.from} · {m.date}</div>
+                    <div className="google-item-meta">{m.from}, {m.date}</div>
                     <div className="google-item-sub">{m.snippet}</div>
                   </div>
                   <div className="google-item-actions">
@@ -388,7 +389,7 @@ export default function GooglePage() {
                   <div className="google-item-body">
                     <div className="google-item-title">{ev.summary || '(No title)'}</div>
                     <div className="google-item-meta">{shortDate(start)}</div>
-                    {ev.location && <div className="google-item-sub">📍 {ev.location}</div>}
+                    {ev.location && <div className="google-item-sub">Location: {ev.location}</div>}
                     {ev.description && <div className="google-item-sub">{ev.description}</div>}
                   </div>
                   <div className="google-item-actions">
@@ -458,17 +459,14 @@ export default function GooglePage() {
 
   return (
     <div>
-      <h1 className="page-title">My Google Data</h1>
-      <p style={{ color: 'var(--text-dim)', marginBottom: 18, fontSize: 14 }}>
-        Add only the Google tools you use, then manage them in one focused workspace.
-      </p>
+      <PageHeader title="My Google" description="Connect only the Google tools you use." />
 
       <GoogleConnectionManager onProductsChange={updateEnabledProducts} />
 
       {serverConfigured && activeTabs.length > 0 && (
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#4ade80', fontSize: 14 }}>
+            <span className="status-ok">
               <MailOpen size={16} /> Connected as {status?.google_email}
             </span>
             <a href="https://myaccount.google.com/" target="_blank" rel="noreferrer" className="btn btn-outline" style={{ marginLeft: 'auto' }}>

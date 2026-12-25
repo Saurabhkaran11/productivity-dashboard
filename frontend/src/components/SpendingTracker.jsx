@@ -1,43 +1,49 @@
 import React, { useState, useEffect } from 'react'
-import {
-  ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar,
-  LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend
-} from 'recharts'
+import { Plus } from 'lucide-react'
 import { getSpending, addSpending, deleteSpending } from '../utils/api'
-import { percentLabel } from '../utils/chartLabels'
-import Collapsible from './Collapsible'
-import QuickEntry from './QuickEntry'
-import { parseQuickSpending } from '../utils/quickCapture'
+import { EXPENSE_CATEGORIES, todayIso } from '../utils/quickCapture'
+import { money, moneyShort, plural, sumBy, tableDay } from '../utils/format'
+import { useConfirm } from './ConfirmDialog'
+import DailyChart from './DailyChart'
+import {
+  DeleteButton, LoadError, PageHeader, Panel, RankedBars, Stats,
+} from './ui'
 
-const COLORS = ['#38bdf8', '#fbbf24', '#4ade80', '#a78bfa', '#f87171', '#22d3ee', '#fb923c', '#e879f9']
-const CATEGORIES = [
-  'Food', 'Transport', 'Shopping', 'Entertainment', 'Bills', 'Health', 'Education', 'Other'
+const PERIODS = [
+  { id: 'daily', label: 'Today', text: 'today' },
+  { id: 'weekly', label: 'Week', text: 'this week' },
+  { id: 'monthly', label: 'Month', text: 'this month' },
+  { id: 'yearly', label: 'Year', text: 'this year' },
 ]
 
-const PERIODS = ['daily', 'weekly', 'monthly', 'yearly']
-
 export default function SpendingTracker({ refreshKey = 0 }) {
+  const confirm = useConfirm()
   const [entries, setEntries] = useState([])
-  const [period, setPeriod] = useState('daily')
+  const [period, setPeriod] = useState('monthly')
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [adding, setAdding] = useState(false)
   const [form, setForm] = useState({
-    amount: '',
-    category: 'Food',
-    description: '',
-    date: new Date().toISOString().split('T')[0],
+    amount: '', category: 'Food', description: '', date: todayIso(),
   })
 
   useEffect(() => {
-    loadData()
+    let current = true
+    loadData(() => current)
+    return () => { current = false }
   }, [period, refreshKey])
 
-  async function loadData() {
-    setLoading(true)
+  // Switching period quickly can return answers out of order; only the latest counts.
+  async function loadData(isCurrent = () => true) {
     try {
       const res = await getSpending(period)
+      if (!isCurrent()) return
       setEntries(res.data)
+      setError('')
     } catch (err) {
+      if (!isCurrent()) return
       console.error('Failed to load spending:', err)
+      setError('Your expenses could not be loaded.')
     }
     setLoading(false)
   }
@@ -56,209 +62,118 @@ export default function SpendingTracker({ refreshKey = 0 }) {
       loadData()
     } catch (err) {
       console.error('Failed to add spending:', err)
+      setError('The expense was not saved. Try again.')
     }
   }
 
-  async function handleDelete(id) {
-    if (!window.confirm('Delete this spending entry?')) return
+  async function handleDelete(entry) {
+    const ok = await confirm({
+      title: 'Delete this expense?',
+      body: `${money(entry.amount)} for ${entry.description || entry.category}, ${tableDay(entry.date)}. This cannot be undone.`,
+      action: 'Delete expense',
+    })
+    if (!ok) return
     try {
-      await deleteSpending(id)
+      await deleteSpending(entry.id)
       loadData()
     } catch (err) {
       console.error('Failed to delete:', err)
+      setError('The expense was not deleted. Try again.')
     }
   }
 
-  async function handleQuickEntry(input) {
-    await addSpending(parseQuickSpending(input))
-    await loadData()
-    return 'Expense saved'
-  }
-
+  const periodText = PERIODS.find((p) => p.id === period).text
   const total = entries.reduce((sum, e) => sum + e.amount, 0)
-  const byCategory = Object.entries(
-    entries.reduce((acc, e) => {
-      acc[e.category] = (acc[e.category] || 0) + e.amount
-      return acc
-    }, {})
-  ).map(([name, value]) => ({ name, value }))
-
-  const byDate = entries
-    .reduce((acc, e) => {
-      const existing = acc.find((a) => a.date === e.date)
-      if (existing) existing.amount += e.amount
-      else acc.push({ date: e.date, amount: e.amount })
-      return acc
-    }, [])
-    .sort((a, b) => (a.date < b.date ? -1 : 1))
+  const byCategory = sumBy(entries, 'category', 'amount')
+  const byDate = sumBy(entries, 'date', 'amount')
+  const topCategory = [...byCategory].sort((a, b) => b.value - a.value)[0]
 
   return (
-    <div>
-      <h1 className="page-title">Spending Tracker</h1>
+    <>
+      <PageHeader title="Spending">
+        <div className="segmented" role="group" aria-label="Period">
+          {PERIODS.map((p) => (
+            <button type="button" key={p.id} aria-pressed={period === p.id} onClick={() => setPeriod(p.id)}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn btn-primary" aria-expanded={adding} onClick={() => setAdding((o) => !o)}>
+          <Plus size={17} aria-hidden="true" /> Add expense
+        </button>
+      </PageHeader>
 
-      <QuickEntry
-        label="Quick expense"
-        placeholder="Quick expense — $24 lunch, 12.50 transport tomorrow…"
-        hint="Press Enter to save. Add a category word when you want one."
-        onSubmit={handleQuickEntry}
+      {error && <LoadError message={error} onRetry={() => loadData()} />}
+
+      {adding && (
+        <Panel title="New expense">
+          <form onSubmit={handleSubmit} className="form-row">
+            <div className="form-group">
+              <label htmlFor="sp-amount">Amount ($)</label>
+              <input id="sp-amount" type="number" step="0.01" min="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required autoFocus placeholder="25.00" />
+            </div>
+            <div className="form-group">
+              <label htmlFor="sp-category">Category</label>
+              <select id="sp-category" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="sp-date">Date</label>
+              <input id="sp-date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
+            </div>
+            <div className="form-group form-group-wide">
+              <label htmlFor="sp-description">Description</label>
+              <input id="sp-description" type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Lunch with client" />
+            </div>
+            <button type="submit" className="btn btn-primary">Save expense</button>
+          </form>
+        </Panel>
+      )}
+
+      <Stats
+        label="Spending summary"
+        items={[
+          { label: `Spent ${periodText}`, value: money(total), detail: plural(entries.length, 'expense') },
+          { label: 'Average per spending day', value: money(byDate.length ? total / byDate.length : 0), detail: plural(byDate.length, 'day') },
+          { label: 'Largest category', value: topCategory?.name || 'None', detail: topCategory && money(topCategory.value) },
+        ]}
       />
 
-      <div className="period-filter">
-        {PERIODS.map((p) => (
-          <button
-            key={p}
-            className={`period-btn ${period === p ? 'active' : ''}`}
-            onClick={() => setPeriod(p)}
-          >
-            {p.charAt(0).toUpperCase() + p.slice(1)}
-          </button>
-        ))}
+      <div className="grid-2">
+        <Panel title="Spending over time">
+          <DailyChart data={byDate} format={money} axisFormat={moneyShort} series="Spent" height={290} empty={`No spending recorded ${periodText}.`} />
+        </Panel>
+        <Panel title="Spending by category">
+          <RankedBars data={byCategory} format={money} empty={`No spending recorded ${periodText}.`} />
+        </Panel>
       </div>
 
-      <div className="card-grid">
-        <div className="card">
-          <h3>Total ({period})</h3>
-          <div className="value red">${total.toFixed(2)}</div>
-        </div>
-        <div className="card">
-          <h3>Entries</h3>
-          <div className="value blue">{entries.length}</div>
-        </div>
-        <div className="card">
-          <h3>Categories</h3>
-          <div className="value yellow">{byCategory.length}</div>
-        </div>
-      </div>
-
-      <div className="form-card">
-        <details className="details-entry">
-          <summary>Need more detail? Open the full expense form</summary>
-          <form onSubmit={handleSubmit} className="details-entry-form">
-            <div className="form-row">
-              <div className="form-group">
-                <label>Amount ($)</label>
-                <input type="number" step="0.01" min="0" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required placeholder="25.00" />
-              </div>
-              <div className="form-group">
-                <label>Category</label>
-                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-                  {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-              <div className="form-group">
-                <label>Date</label>
-                <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required />
-              </div>
-              <div className="form-group">
-                <label>Description</label>
-                <input type="text" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Lunch at cafe" />
-              </div>
-              <button type="submit" className="btn btn-primary">Save expense</button>
-            </div>
-          </form>
-        </details>
-      </div>
-
-      <Collapsible title="Insights & analysis" count="4 charts" defaultOpen={false} className="analytics-section">
-      <div className="charts-grid">
-        <div className="chart-card">
-          <h3>By Category</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <PieChart>
-              <Pie
-                data={byCategory}
-                dataKey="value"
-                nameKey="name"
-                cx="50%" cy="50%"
-                outerRadius="72%"
-                label={percentLabel}
-              >
-                {byCategory.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-              </Pie>
-              <Tooltip formatter={(v) => `$${v.toFixed(2)}`} contentStyle={{ background: '#1e293b', border: '1px solid #334155' }} />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="chart-card">
-          <h3>By Date</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <AreaChart data={byDate}>
-              <defs>
-                <linearGradient id="spendGrad2" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f87171" stopOpacity={0.8} />
-                  <stop offset="95%" stopColor="#f87171" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} />
-              <YAxis stroke="#94a3b8" fontSize={11} />
-              <Tooltip formatter={(v) => `$${v.toFixed(2)}`} contentStyle={{ background: '#1e293b', border: '1px solid #334155' }} />
-              <Area type="monotone" dataKey="amount" stroke="#f87171" fill="url(#spendGrad2)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="chart-card">
-          <h3>Category Comparison (Bar)</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={byCategory}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} />
-              <YAxis stroke="#94a3b8" fontSize={11} />
-              <Tooltip formatter={(v) => `$${v.toFixed(2)}`} contentStyle={{ background: '#1e293b', border: '1px solid #334155' }} />
-              <Bar dataKey="value" fill="#fbbf24" radius={[4, 4, 0, 0]}>
-                {byCategory.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="chart-card">
-          <h3>Daily Trend (Line)</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={byDate}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-              <XAxis dataKey="date" stroke="#94a3b8" fontSize={11} />
-              <YAxis stroke="#94a3b8" fontSize={11} />
-              <Tooltip formatter={(v) => `$${v.toFixed(2)}`} contentStyle={{ background: '#1e293b', border: '1px solid #334155' }} />
-              <Line type="monotone" dataKey="amount" stroke="#38bdf8" strokeWidth={2} dot={{ fill: '#38bdf8' }} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        </div>
-      </Collapsible>
-
-      <div className="form-card">
-        <h3>Entries ({period})</h3>
-        {loading ? <p>Loading...</p> : (
+      <Panel title="Expenses" flush>
+        <div className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Category</th>
-                <th>Description</th>
-                <th>Amount</th>
-                <th></th>
+                <th>Date</th><th>Category</th><th>Description</th><th className="num">Amount</th>
+                <th><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               {entries.length === 0 ? (
-                <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--text-dim)' }}>No entries for this period.</td></tr>
+                <tr><td colSpan="5" className="table-empty">{loading ? 'Loading' : `No expenses ${periodText}. Add one above or choose a longer period.`}</td></tr>
               ) : entries.map((e) => (
                 <tr key={e.id}>
-                  <td>{e.date}</td>
+                  <td className="nowrap">{tableDay(e.date)}</td>
                   <td>{e.category}</td>
-                  <td>{e.description || '-'}</td>
-                  <td style={{ color: '#f87171', fontWeight: 600 }}>${e.amount.toFixed(2)}</td>
-                  <td><button className="btn btn-danger" onClick={() => handleDelete(e.id)}>Delete</button></td>
+                  <td>{e.description || <span className="muted">None</span>}</td>
+                  <td className="num strong">{money(e.amount)}</td>
+                  <td className="row-action"><DeleteButton label={`${e.description || e.category}, ${money(e.amount)}`} onClick={() => handleDelete(e)} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
-      </div>
-    </div>
+        </div>
+      </Panel>
+    </>
   )
 }

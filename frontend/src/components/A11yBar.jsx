@@ -1,104 +1,118 @@
-import React from 'react'
-import {
-  Type, Contrast, MousePointerClick,
-  Volume2, Mic, MicOff, HelpCircle, Check, Pause,
-} from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { Accessibility, HelpCircle, Mic, Volume2 } from 'lucide-react'
 import { useUISettings } from '../context/SettingsContext'
 
 const FONT_STEPS = [0.85, 1, 1.15, 1.3, 1.45]
 
+const TOGGLES = [
+  { key: 'highContrast', label: 'High contrast' },
+  { key: 'dyslexiaFont', label: 'Dyslexia-friendly font' },
+  { key: 'bigButtons', label: 'Larger buttons' },
+  { key: 'reduceMotion', label: 'Reduce movement' },
+]
+
+/** Accessibility menu, plus the help button. */
 export default function A11yBar({
   speak, listening, toggleListening, voiceSupported, onOpenHelp, onAnnounce,
 }) {
   const { settings, update } = useUISettings()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const buttonRef = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointer = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
 
   const bumpFont = (dir) => {
-    const idx = FONT_STEPS.indexOf(settings.fontSize)
-    const next = FONT_STEPS[Math.max(0, Math.min(FONT_STEPS.length - 1, idx + dir))]
-    update({ fontSize: next })
-    if (speak) speak(dir > 0 ? 'Text size increased' : 'Text size decreased')
+    const nearest = FONT_STEPS.reduce((best, step, i) => (
+      Math.abs(step - settings.fontSize) < Math.abs(FONT_STEPS[best] - settings.fontSize) ? i : best
+    ), 0)
+    update({ fontSize: FONT_STEPS[Math.max(0, Math.min(FONT_STEPS.length - 1, nearest + dir))] })
+    speak?.(dir > 0 ? 'Text size increased' : 'Text size decreased')
   }
 
-  const toggle = (key, onLabel, offLabel) => {
+  const toggle = ({ key, label }) => {
     const next = !settings[key]
     update({ [key]: next })
-    if (speak) speak(next ? onLabel : offLabel)
+    speak?.(`${label} ${next ? 'on' : 'off'}`)
   }
 
-  const BarButton = ({ onClick, title, active, children }) => (
-    <button
-      type="button"
-      className={`a11y-btn ${active ? 'active' : ''}`}
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      aria-pressed={!!active}
-    >
-      {children}
-    </button>
-  )
-
   return (
-    <div className="a11y-bar" role="toolbar" aria-label="Accessibility controls">
-      <BarButton title="Make text bigger (A+)" onClick={() => bumpFont(1)}>
-        <span className="a11y-font-icon">A<span className="a11y-plus">+</span></span>
-      </BarButton>
-      <BarButton title="Reset text size" onClick={() => { update({ fontSize: 1 }); if (speak) speak('Text size reset') }}>
-        <span className="a11y-font-icon">A<Check size={12} /></span>
-      </BarButton>
-      <BarButton title="Make text smaller (A-)" onClick={() => bumpFont(-1)}>
-        <span className="a11y-font-icon">A<span className="a11y-minus">-</span></span>
-      </BarButton>
-
-      <span className="a11y-divider" />
-
-      <BarButton
-        title="High contrast mode"
-        active={settings.highContrast}
-        onClick={() => toggle('highContrast', 'High contrast mode on', 'High contrast mode off')}
+    <div className="a11y" ref={rootRef}>
+      <button
+        type="button"
+        ref={buttonRef}
+        className="icon-btn"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="a11y-menu"
+        aria-label="Accessibility options"
+        title="Accessibility options"
       >
-        <Contrast size={18} />
-      </BarButton>
-      <BarButton
-        title="Dyslexia-friendly font"
-        active={settings.dyslexiaFont}
-        onClick={() => toggle('dyslexiaFont', 'Dyslexia friendly font on', 'Dyslexia friendly font off')}
-      >
-        <Type size={18} />
-      </BarButton>
-      <BarButton
-        title="Big easy-to-press buttons"
-        active={settings.bigButtons}
-        onClick={() => toggle('bigButtons', 'Big buttons on', 'Big buttons off')}
-      >
-        <MousePointerClick size={18} />
-      </BarButton>
-      <BarButton
-        title="Reduce movement and 3D effects"
-        active={settings.reduceMotion}
-        onClick={() => toggle('reduceMotion', 'Reduced movement on', 'Reduced movement off')}
-      >
-        <Pause size={18} />
-      </BarButton>
+        <Accessibility size={19} aria-hidden="true" />
+      </button>
+      <button type="button" className="icon-btn" onClick={onOpenHelp} aria-label="Help" title="Help">
+        <HelpCircle size={19} aria-hidden="true" />
+      </button>
 
-      <span className="a11y-divider" />
-
-      <BarButton title="Read this page aloud" onClick={() => onAnnounce?.()}>
-        <Volume2 size={18} />
-      </BarButton>
-      {voiceSupported && (
-        <BarButton
-          title={listening ? 'Listening — say a page name to navigate' : 'Voice navigation (say a page name)'}
-          active={listening}
-          onClick={toggleListening}
-        >
-          {listening ? <Mic size={18} /> : <MicOff size={18} />}
-        </BarButton>
+      {open && (
+        <div className="a11y-menu" id="a11y-menu" role="group" aria-label="Accessibility options">
+          <div className="a11y-row">
+            <span>Text size</span>
+            <span className="a11y-size">
+              <button type="button" onClick={() => bumpFont(-1)} aria-label="Make text smaller">A−</button>
+              <button type="button" onClick={() => update({ fontSize: 1 })} aria-label="Reset text size">
+                {Math.round(settings.fontSize * 100)}%
+              </button>
+              <button type="button" onClick={() => bumpFont(1)} aria-label="Make text bigger">A+</button>
+            </span>
+          </div>
+          {TOGGLES.map((item) => (
+            <button
+              type="button"
+              key={item.key}
+              className="a11y-row"
+              role="switch"
+              aria-checked={!!settings[item.key]}
+              onClick={() => toggle(item)}
+            >
+              <span>{item.label}</span>
+              <span className="switch" aria-hidden="true" />
+            </button>
+          ))}
+          <div className="a11y-voice">
+            <button type="button" className="btn btn-outline btn-small" onClick={() => onAnnounce?.()}>
+              <Volume2 size={15} aria-hidden="true" /> Read page aloud
+            </button>
+            {voiceSupported && (
+              <button
+                type="button"
+                className={`btn btn-small ${listening ? 'btn-primary' : 'btn-outline'}`}
+                onClick={toggleListening}
+                aria-pressed={!!listening}
+              >
+                <Mic size={15} aria-hidden="true" /> {listening ? 'Listening' : 'Navigate by voice'}
+              </button>
+            )}
+          </div>
+        </div>
       )}
-
-      <BarButton title="Help — how to use this app" onClick={onOpenHelp}>
-        <HelpCircle size={18} />
-      </BarButton>
     </div>
   )
 }

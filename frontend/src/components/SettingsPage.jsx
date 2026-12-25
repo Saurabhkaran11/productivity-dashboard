@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import {
-  User, LogOut, Cloud, Table2, HardDrive, Mail, Send,
-  CheckCircle2, RefreshCw, Loader2, AlarmClock, Eye, ClipboardCheck,
-  Contrast, Type, MousePointerClick, Pause, Volume2, Palette,
+  LogOut, Cloud, Table2, HardDrive, Mail, Send,
+  CheckCircle2, RefreshCw, Loader2, ClipboardCheck,
   ShieldCheck, SlidersHorizontal,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -12,6 +11,7 @@ import {
   sendReportEmail, sendTestEmail, getEmailSettings, saveEmailSettings,
   syncLocalTodosToGoogle, getAutomationSettings, saveAutomationSettings, runWeeklyAutomation,
 } from '../utils/api'
+import { PageHeader } from './ui'
 import { getGoogleProductIcon, GOOGLE_PRODUCT_ACCENTS } from '../constants/googleProducts'
 
 const browserTimeZone = typeof Intl === 'undefined'
@@ -234,50 +234,23 @@ export default function SettingsPage({ onOpenGoogle }) {
   const driveEnabled = enabledGoogleProducts.includes('drive')
   const tasksEnabled = enabledGoogleProducts.includes('tasks')
 
-  const THEME_SWATCHES = {
-    midnight: 'linear-gradient(135deg, #0f172a, #1e3a5f)',
-    ocean: 'linear-gradient(135deg, #031a24, #0891b2)',
-    sunset: 'linear-gradient(135deg, #1c1035, #fb7185)',
-    forest: 'linear-gradient(135deg, #0b1f15, #059669)',
-    lavender: 'linear-gradient(135deg, #170f2e, #8b5cf6)',
-    candy: 'linear-gradient(135deg, #1a1230, #0ea5e9)',
-    light: 'linear-gradient(135deg, #ffffff, #94a3b8)',
-  }
-
   return (
-    <div>
-      <h1 className="page-title">Settings</h1>
+    <>
+      <PageHeader title="Settings" />
 
-      <div className="card-grid">
-        <div className="card">
-          <h3>Account</h3>
-          <div className="value" style={{ fontSize: 18 }}>{user?.name}</div>
-        </div>
-        <div className="card">
-          <h3>Email</h3>
-          <div className="value" style={{ fontSize: 16 }}>{user?.email}</div>
-        </div>
-        <div className="card">
-          <h3>Google</h3>
-          <div className="value" style={{ fontSize: 18 }}>
-            {googleAccountLinked ? <span style={{ color: '#4ade80' }}>Signed in</span> : <span style={{ color: '#94a3b8' }}>Not signed in</span>}
-          </div>
-        </div>
-      </div>
-
-      {result && <div className="alert success"><CheckCircle2 size={18} /> {result}</div>}
-      {error && <div className="alert error">{error}</div>}
+      {result && <div className="alert success" role="status"><CheckCircle2 size={18} /> {result}</div>}
+      {error && <div className="alert error" role="alert">{error}</div>}
 
       {/* Google section */}
       <div className="form-card">
         <div className="settings-section-heading">
           <div>
-            <h3><Cloud size={18} style={{ verticalAlign: '-3px', marginRight: 6 }} /> Google login &amp; workspace</h3>
-            <p>Review your sign-in, server configuration, and every available Google tool in one place.</p>
+            <h3>Google Workspace</h3>
+            <p>Check your sign-in and choose which Google tools MyLife can use.</p>
           </div>
           <button className="btn btn-outline" onClick={() => loadStatus({ announce: true })} disabled={googleRefreshing}>
             {googleRefreshing ? <Loader2 size={16} className="spin" /> : <RefreshCw size={16} />}
-            Refresh Google status
+            Refresh status
           </button>
         </div>
 
@@ -313,11 +286,11 @@ export default function SettingsPage({ onOpenGoogle }) {
         {serverConfigured && (
           <>
             {googleAccountLinked ? (
-              <p style={{ color: '#4ade80', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <p className="status-ok">
                 <CheckCircle2 size={18} /> Google login linked to {syncStatus?.google_email}
               </p>
             ) : (
-              <p style={{ color: 'var(--text-dim)', lineHeight: 1.6 }}>
+              <p className="hint">
                 Sign in with Google, then choose only the tools you want to use in your dashboard.
               </p>
             )}
@@ -325,8 +298,7 @@ export default function SettingsPage({ onOpenGoogle }) {
             <section className="google-settings-catalog" aria-label="Available Google tools">
               <div className="google-settings-catalog-heading">
                 <div>
-                  <p className="section-eyebrow">Available tools</p>
-                  <h4>Choose what belongs in your workspace</h4>
+                                    <h4>Google tools</h4>
                 </div>
                 <button className="btn btn-primary" onClick={onOpenGoogle}>
                   <SlidersHorizontal size={16} /> Manage Google tools
@@ -367,7 +339,7 @@ export default function SettingsPage({ onOpenGoogle }) {
                           <option value="yearly">Yearly</option>
                         </select>
                       </div>
-                      <button className="btn btn-success" onClick={() => handleSync('sheets')} disabled={busy === 'sheets'}>
+                      <button className="btn btn-primary" onClick={() => handleSync('sheets')} disabled={busy === 'sheets'}>
                         {busy === 'sheets' ? <Loader2 size={16} className="spin" /> : <Table2 size={16} />}
                         Export to Sheets
                       </button>
@@ -400,8 +372,7 @@ export default function SettingsPage({ onOpenGoogle }) {
             <div className="settings-block automation-settings">
               <div className="automation-heading">
                 <div>
-                  <p className="section-eyebrow">Set it once</p>
-                  <h4><AlarmClock size={16} /> Weekly Google automation</h4>
+                                    <h4>Weekly automation</h4>
                   <p>Choose what MyLife should save and deliver each week. Nothing runs until you save an option below.</p>
                 </div>
                 <button className="btn btn-outline" onClick={handleRunWeeklyAutomation} disabled={busy === 'automation-run'}>
@@ -493,7 +464,7 @@ export default function SettingsPage({ onOpenGoogle }) {
 
       {/* Email section */}
       <div className="form-card">
-        <h3><Mail size={18} style={{ verticalAlign: '-3px', marginRight: 6 }} /> Email Reports</h3>
+        <h3>Email reports</h3>
 
         <h4>Send a report now</h4>
         <div className="form-row">
@@ -506,7 +477,7 @@ export default function SettingsPage({ onOpenGoogle }) {
               <option value="yearly">Yearly</option>
             </select>
           </div>
-          <button className="btn btn-success" onClick={handleSendReport} disabled={busy === 'report'}>
+          <button className="btn btn-primary" onClick={handleSendReport} disabled={busy === 'report'}>
             {busy === 'report' ? <Loader2 size={16} className="spin" /> : <Send size={16} />}
             Send report to my email
           </button>
@@ -516,19 +487,19 @@ export default function SettingsPage({ onOpenGoogle }) {
           </button>
         </div>
         {gmailEnabled ? (
-          <p style={{ color: '#94a3b8', fontSize: 13, marginTop: 8 }}>
+          <p className="hint">
             Emails are sent through your connected Gmail account. You can also configure any SMTP server below.
           </p>
         ) : (
-          <p style={{ color: '#fbbf24', fontSize: 13, marginTop: 8 }}>
+          <p className="hint">
             Add Gmail in My Google to send through Google, or configure SMTP below (for example, a Gmail App Password).
           </p>
         )}
 
-        <h4 style={{ marginTop: 20 }}>SMTP settings (optional alternative)</h4>
+        <h4 style={{ marginTop: 20 }}>SMTP server (optional)</h4>
         <div className="form-row">
           <div className="form-group">
-            <label>SMTP Host</label>
+            <label>SMTP host</label>
             <input value={emailCfg.smtp_host} onChange={(e) => setEmailCfg({ ...emailCfg, smtp_host: e.target.value })} placeholder="smtp.gmail.com" />
           </div>
           <div className="form-group" style={{ maxWidth: 110 }}>
@@ -537,21 +508,21 @@ export default function SettingsPage({ onOpenGoogle }) {
           </div>
           <div className="form-group">
             <label>User</label>
-            <input value={emailCfg.smtp_user} onChange={(e) => setEmailCfg({ ...emailCfg, smtp_user: e.target.value })} placeholder="you@gmail.com" />
+            <input autoComplete="off" value={emailCfg.smtp_user} onChange={(e) => setEmailCfg({ ...emailCfg, smtp_user: e.target.value })} placeholder="you@gmail.com" />
           </div>
           <div className="form-group">
-            <label>Password (App Password)</label>
-            <input type="password" value={emailCfg.smtp_password} onChange={(e) => setEmailCfg({ ...emailCfg, smtp_password: e.target.value })} placeholder="••••••••" />
+            <label>App password</label>
+            <input type="password" autoComplete="new-password" value={emailCfg.smtp_password} onChange={(e) => setEmailCfg({ ...emailCfg, smtp_password: e.target.value })} placeholder="••••••••" />
           </div>
         </div>
 
         <div className="form-row">
           <div className="form-group" style={{ maxWidth: 200 }}>
-            <label><AlarmClock size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} /> Daily auto-report time</label>
+            <label>Daily report time</label>
             <input type="time" value={emailCfg.report_time} onChange={(e) => setEmailCfg({ ...emailCfg, report_time: e.target.value })} />
           </div>
           <div className="form-group" style={{ maxWidth: 200 }}>
-            <label>Auto-send daily report</label>
+            <label>Send daily report</label>
             <select value={emailCfg.daily_report ? 1 : 0} onChange={(e) => setEmailCfg({ ...emailCfg, daily_report: e.target.value === '1' })}>
               <option value="1">Yes</option>
               <option value="0">No</option>
@@ -564,131 +535,73 @@ export default function SettingsPage({ onOpenGoogle }) {
         </div>
       </div>
 
-      {/* Look & feel section */}
       <div className="form-card">
-        <h3><Eye size={18} style={{ verticalAlign: '-3px', marginRight: 6 }} /> How it looks &amp; sounds for you</h3>
-        <p style={{ color: '#94a3b8', marginBottom: 16, fontSize: 13 }}>
-          These help everyone use the app comfortably. They are also available from the toolbar at the bottom of any page.
-        </p>
+        <h3>Appearance and accessibility</h3>
+        <p className="hint">The accessibility options are also in the menu at the top of every page.</p>
 
-        <div className="ui-pref" style={{ marginBottom: 16, background: 'var(--surface-2)' }}>
-          <span className="ui-pref-icon"><Palette size={18} /></span>
-          <div className="ui-pref-body">
-            <strong>Color theme</strong>
-            <span className="ui-pref-desc">Pick the look you like best</span>
-            <div className="theme-picker">
-              {Object.keys(THEMES).map((key) => (
-                <div
-                  key={key}
-                  className={`theme-swatch ${settings.theme === key ? 'active' : ''}`}
-                  onClick={() => update({ theme: key })}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => { if (e.key === 'Enter') update({ theme: key }) }}
-                >
-                  <div className="theme-swatch-bar" style={{ background: THEME_SWATCHES[key] }}>{THEMES[key]}</div>
-                  <span className="theme-swatch-name">{THEMES[key]}</span>
-                </div>
-              ))}
-            </div>
+        <div className="pref">
+          <div><strong>Theme</strong></div>
+          <div className="theme-picker" role="group" aria-label="Theme">
+            {Object.keys(THEMES).map((key) => (
+              <button
+                type="button"
+                key={key}
+                className="theme-swatch"
+                aria-pressed={settings.theme === key}
+                onClick={() => update({ theme: key })}
+              >
+                <span className="theme-preview" data-swatch={key} aria-hidden="true"><i /><b /></span>
+                {THEMES[key]}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="form-row">
-          <div className="ui-pref">
-            <span className="ui-pref-icon"><Type size={18} /></span>
-            <div className="ui-pref-body">
-              <strong>Text size</strong>
-              <span className="ui-pref-desc">Make all text bigger or smaller</span>
-              <div className="ui-pref-controls">
-                <button className="btn btn-outline" onClick={() => update({ fontSize: Math.max(0.85, Math.round((settings.fontSize - 0.15) * 100) / 100) })}>
-                  A−
-                </button>
-                <span className="ui-pref-value">{Math.round(settings.fontSize * 100)}%</span>
-                <button className="btn btn-outline" onClick={() => update({ fontSize: Math.min(1.45, Math.round((settings.fontSize + 0.15) * 100) / 100) })}>
-                  A+
-                </button>
-              </div>
-            </div>
+        <div className="pref">
+          <div>
+            <strong>Text size</strong>
+            <span>Applies to all text in the app</span>
           </div>
-
-          <div className="ui-pref">
-            <span className="ui-pref-icon"><Contrast size={18} /></span>
-            <div className="ui-pref-body">
-              <strong>High contrast</strong>
-              <span className="ui-pref-desc">Easier to read colors</span>
-              <div className="ui-pref-controls">
-                <button
-                  className={`btn ${settings.highContrast ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => update({ highContrast: !settings.highContrast })}
-                >
-                  {settings.highContrast ? 'On' : 'Off'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="ui-pref">
-            <span className="ui-pref-icon"><Volume2 size={18} /></span>
-            <div className="ui-pref-body">
-              <strong>Dyslexia-friendly font</strong>
-              <span className="ui-pref-desc">A font that is easier to read</span>
-              <div className="ui-pref-controls">
-                <button
-                  className={`btn ${settings.dyslexiaFont ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => update({ dyslexiaFont: !settings.dyslexiaFont })}
-                >
-                  {settings.dyslexiaFont ? 'On' : 'Off'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="ui-pref">
-            <span className="ui-pref-icon"><MousePointerClick size={18} /></span>
-            <div className="ui-pref-body">
-              <strong>Big easy buttons</strong>
-              <span className="ui-pref-desc">Larger buttons that are easy to tap</span>
-              <div className="ui-pref-controls">
-                <button
-                  className={`btn ${settings.bigButtons ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => update({ bigButtons: !settings.bigButtons })}
-                >
-                  {settings.bigButtons ? 'On' : 'Off'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="ui-pref">
-            <span className="ui-pref-icon"><Pause size={18} /></span>
-            <div className="ui-pref-body">
-              <strong>Reduce movement</strong>
-              <span className="ui-pref-desc">Turn off 3D motion if it feels too busy</span>
-              <div className="ui-pref-controls">
-                <button
-                  className={`btn ${settings.reduceMotion ? 'btn-primary' : 'btn-outline'}`}
-                  onClick={() => update({ reduceMotion: !settings.reduceMotion })}
-                >
-                  {settings.reduceMotion ? 'On' : 'Off'}
-                </button>
-              </div>
-            </div>
+          <div className="ui-pref-controls">
+            <button type="button" className="btn btn-outline btn-small" aria-label="Make text smaller" onClick={() => update({ fontSize: Math.max(0.85, Math.round((settings.fontSize - 0.15) * 100) / 100) })}>A−</button>
+            <span className="ui-pref-value">{Math.round(settings.fontSize * 100)}%</span>
+            <button type="button" className="btn btn-outline btn-small" aria-label="Make text bigger" onClick={() => update({ fontSize: Math.min(1.45, Math.round((settings.fontSize + 0.15) * 100) / 100) })}>A+</button>
           </div>
         </div>
+
+        {[
+          ['highContrast', 'High contrast', 'Black and white with strong outlines'],
+          ['dyslexiaFont', 'Dyslexia-friendly font', 'Uses the OpenDyslexic typeface'],
+          ['bigButtons', 'Larger buttons', 'Bigger targets that are easier to press'],
+          ['reduceMotion', 'Reduce movement', 'Turns off transitions'],
+        ].map(([key, label, description]) => (
+          <button
+            type="button"
+            key={key}
+            className="pref"
+            role="switch"
+            aria-checked={!!settings[key]}
+            onClick={() => update({ [key]: !settings[key] })}
+          >
+            <span><strong>{label}</strong><span>{description}</span></span>
+            <span className="switch" aria-hidden="true" />
+          </button>
+        ))}
       </div>
 
-      {/* Account section */}
       <div className="form-card">
-        <h3><User size={18} style={{ verticalAlign: '-3px', marginRight: 6 }} /> Account</h3>
-        <p style={{ color: '#94a3b8', marginBottom: 16 }}>
-          Signed in as <strong style={{ color: '#e2e8f0' }}>{user?.email}</strong>
-          {user?.google_email && user?.google_email !== user?.email && ` · Google: ${user.google_email}`}
-        </p>
-        <button className="btn btn-danger" onClick={logout}>
-          <LogOut size={16} /> Log out
-        </button>
+        <h3>Account</h3>
+        <div className="pref">
+          <div>
+            <strong>{user?.name}</strong>
+            <span>{user?.email}</span>
+            {user?.google_email && user?.google_email !== user?.email && <span>Google account: {user.google_email}</span>}
+          </div>
+          <button type="button" className="btn btn-outline" onClick={logout}>
+            <LogOut size={16} aria-hidden="true" /> Log out
+          </button>
+        </div>
       </div>
-    </div>
+    </>
   )
 }

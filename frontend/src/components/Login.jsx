@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
-import { BarChart3 } from 'lucide-react'
 import { register, login, getGoogleUrl } from '../utils/api'
+import BrandMark from './BrandMark'
 import { useAuth } from '../context/AuthContext'
 
 function GoogleIcon() {
@@ -14,7 +14,7 @@ function GoogleIcon() {
   )
 }
 
-export default function Login({ brand }) {
+export default function Login({ tools }) {
   const { login: authLogin, sessionExpired } = useAuth()
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -62,73 +62,94 @@ export default function Login({ brand }) {
     setBusy(false)
   }
 
+  const isRegister = mode === 'register'
+
+  function switchMode() {
+    setMode(isRegister ? 'login' : 'register')
+    setError('')
+    setMsg('')
+  }
+
   return (
     <div className="login-page">
-      <div className="login-card">
-        {brand}
-        <h1 className="login-title">Welcome to MyLife</h1>
-        <p className="login-sub">Track spending, work, schedule &amp; tasks in one place</p>
-
-        <div className="login-tabs">
-          <button className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); setMsg('') }}>
-            Sign In
-          </button>
-          <button className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError(''); setMsg('') }}>
-            Create Account
-          </button>
+      <aside className="login-aside">
+        <div className="brand"><BrandMark /> MyLife</div>
+        <div>
+          <p className="login-pitch">Your spending, hours, tasks and schedule, on one record.</p>
+          <div className="login-strip" aria-hidden="true">
+            <span style={{ left: '4%', width: '30%' }}>Deep work</span>
+            <span style={{ left: '40%', width: '18%' }}>Lunch</span>
+            <span style={{ left: '66%', width: '24%' }}>Client call</span>
+          </div>
         </div>
+        <p className="login-note">Export to Excel or PDF, or sync with Google Workspace.</p>
+      </aside>
 
-        <form onSubmit={handleSubmit}>
-          {mode === 'register' && (
+      <main className="login-main">
+        <div className="login-tools">{tools}</div>
+        <div className="login-form">
+          <h1>{isRegister ? 'Create your account' : 'Sign in'}</h1>
+          <p className="login-switch">
+            {isRegister ? 'Already have an account?' : 'New to MyLife?'}{' '}
+            <button type="button" className="link-btn" onClick={switchMode}>
+              {isRegister ? 'Sign in' : 'Create an account'}
+            </button>
+          </p>
+
+          {msg && <div className="alert info" role="status">{msg}</div>}
+          {error && <div className="alert error" role="alert">{error}</div>}
+
+          <button type="button" className="btn btn-outline btn-block" onClick={handleGoogle} disabled={busy}>
+            <GoogleIcon /> Continue with Google
+          </button>
+          <div className="login-divider"><span>or use email</span></div>
+
+          <form onSubmit={handleSubmit}>
+            {isRegister && (
+              <div className="form-group">
+                <label htmlFor="login-name">Name</label>
+                <input
+                  id="login-name"
+                  type="text"
+                  autoComplete="name"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  required
+                />
+              </div>
+            )}
             <div className="form-group">
-              <label>Name</label>
+              <label htmlFor="login-email">Email</label>
               <input
-                type="text"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Your name"
+                id="login-email"
+                type="email"
+                autoComplete="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="you@example.com"
                 required
               />
             </div>
-          )}
-          <div className="form-group">
-            <label>Email</label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder="you@example.com"
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Password</label>
-            <input
-              type="password"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder={mode === 'register' ? 'At least 6 characters' : 'Your password'}
-              required
-              minLength={6}
-            />
-          </div>
-          {error && <p className="login-error">{error}</p>}
-          {msg && <p className="login-msg">{msg}</p>}
-          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
-            {busy ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
-          </button>
-        </form>
-
-        <div className="login-divider"><span>or continue with</span></div>
-
-        <button className="btn btn-google btn-block" onClick={handleGoogle} disabled={busy}>
-          <GoogleIcon /> Continue with Google
-        </button>
-
-        <div className="login-foot">
-          <BarChart3 size={14} /> Your data stays on this device · Local SQLite storage
+            <div className="form-group">
+              <label htmlFor="login-password">Password</label>
+              <input
+                id="login-password"
+                type="password"
+                autoComplete={isRegister ? 'new-password' : 'current-password'}
+                aria-describedby={isRegister ? 'login-password-hint' : undefined}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                required
+                minLength={6}
+              />
+              {isRegister && <small id="login-password-hint">Use at least 6 characters.</small>}
+            </div>
+            <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+              {busy ? 'Please wait' : isRegister ? 'Create account' : 'Sign in'}
+            </button>
+          </form>
         </div>
-      </div>
+      </main>
     </div>
   )
 }
