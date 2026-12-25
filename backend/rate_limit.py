@@ -40,11 +40,15 @@ class RateLimiter:
 _limiter = RateLimiter()
 
 
-def rate_limit(limit: int = 20, window: int = 60):
-    """FastAPI dependency that caps requests per client IP."""
+def rate_limit(limit: int = 20, window: int = 60, scope: str = ""):
+    """FastAPI dependency that caps requests per client IP.
+
+    Endpoints share one count unless they set a scope, so a busy endpoint
+    needs its own or it would use up the sign-in attempts.
+    """
     def dependency(request: Request):
         key = request.client.host if request.client else "unknown"
-        ok, _ = _limiter.is_allowed(f"{key}", limit, window)
+        ok, _ = _limiter.is_allowed(f"{scope}:{key}", limit, window)
         if not ok:
             raise HTTPException(429, "Too many requests. Please wait a moment and try again.")
     return dependency

@@ -4,7 +4,7 @@
 
 **One place for your money, tasks, work hours and daily plan.**
 
-**Contents:** [Description](#description) · [Features](#features) · [Tech stack](#tech-stack) · [Use cases](#use-cases) · [How to use it](#how-to-use-it) · [Demo account](#demo-account) · [Connect Google](#connect-google-optional) · [Email reports](#email-reports-optional) · [Put it online](#put-it-online) · [Settings](#settings-reference) · [Security](#security) · [API](#api) · [Fix common problems](#fix-common-problems)
+**Contents:** [Description](#description) · [Features](#features) · [Tech stack](#tech-stack) · [Design guide](#design-guide) · [Use cases](#use-cases) · [How to use it](#how-to-use-it) · [Demo account](#demo-account) · [Connect Google](#connect-google-optional) · [Email reports](#email-reports-optional) · [Browser traffic](#browser-traffic-optional) · [Put it online](#put-it-online) · [Settings](#settings-reference) · [Security](#security) · [API](#api) · [Fix common problems](#fix-common-problems)
 
 > **Tip:** commands are hidden to keep this page short. Click a line that starts with ▶ to open it.
 
@@ -28,6 +28,7 @@ MyLife is a web app that helps you keep track of your day. You write down what y
 | **Work Tracker** | Records the hours you spend on each task and project |
 | **Schedule** | Plans your day in time blocks and marks events that repeat |
 | **Quick capture** | Adds an item from one short sentence, such as `$24 lunch` |
+| **Browser traffic** | Shows administrators which browsers and devices people use to open the app |
 
 ### Share and save your data
 
@@ -47,7 +48,7 @@ MyLife is a web app that helps you keep track of your day. You write down what y
 | **High contrast** | Makes text easier to see |
 | **Dyslexia-friendly font** | Changes to a font that some people find easier to read |
 | **Big buttons** | Makes buttons easier to press |
-| **Reduce movement** | Turns off the 3D background motion |
+| **Reduce movement** | Turns off transitions |
 | **Read aloud** | Reads the page to you |
 | **Voice navigation** | Opens a page when you say its name, such as "Spending" |
 
@@ -55,15 +56,15 @@ MyLife is a web app that helps you keep track of your day. You write down what y
 
 ### Frontend (what you see)
 
-| Technology | Used for |
-|---|---|
-| React 18 | Building the pages |
-| Vite 8 | Running and building the frontend |
-| Recharts | Charts |
-| three.js with React Three Fiber | The 3D background |
-| axios | Talking to the backend |
-| lucide-react | Icons |
-| CSS | Colors, layout and themes |
+- **React 18:** builds the pages
+- **Vite 8:** runs and builds the frontend
+- **Plain CSS:** all styles are in one file, `frontend/src/App.css`. There is no Tailwind, Sass or component library
+- **CSS variables:** hold every theme color, so a theme is one short block of values
+- **CSS Grid and Flexbox:** arrange the pages on wide and narrow screens
+- **Hanken Grotesk:** the typeface, bundled with the app through Fontsource
+- **Recharts:** the bar, line, area and donut charts. The ranked bars and the day timeline are plain HTML and CSS
+- **lucide-react:** icons
+- **axios:** talks to the backend
 
 ### Backend (what works behind the scenes)
 
@@ -98,6 +99,38 @@ MyLife is a web app that helps you keep track of your day. You write down what y
 | Docker | Packing the whole app into one container |
 | Terraform | Creating the AWS setup (tested with a simulated AWS, not yet used on a real account) |
 | GitHub Actions | Checking every change automatically |
+
+## Design guide
+
+### Design style
+
+- **Simple and calm:** inside the app there are no gradients, glow or 3D effects. The numbers come first
+- **No blue or purple:** this is a design rule for pages, charts, themes and emails. The Google logo keeps its own colors
+- **Easy to scan:** each page shows key figures, then charts, then the full list
+- **One main color:** a soft, light orange on a light background, never a strong or dark orange. Red means overdue, high priority, an error or a delete
+- **Day timeline:** the Dashboard and Schedule draw your day to scale, with a "Now" marker
+- **Always light:** there are no dark themes or dark areas. Only text, thin lines and small icons may be dark, so they stay readable. Silver, Sunset, Forest, Honey and Candy are in Settings
+- **First page tells a story:** before sign-in, scrolling moves one ordinary day along while the dashboard stays on screen. The whole page is one color, a soft orange, and its depth comes from light and solid 3D shapes. The code is in `Landing.jsx`, and the sign-in window is in `SignInDialog.jsx`
+- **Demo and free trial:** the menu, first screen and footer link to a demo that works without an account. "Start free trial" opens sign-up. There is no billing or time limit yet, so do not add a trial length until the app enforces one
+- **Simple words:** a button says what it does, such as "Save expense"
+
+### Good to know before you change the design
+
+- **Use the color variables.** Write `var(--accent)`, not `#ffb07d`. A fixed color will not follow the theme
+- **Check every theme.** There are 6 themes, all light, plus high contrast (black on white). Normal text needs a contrast of at least 4.5 to 1
+- **Use `rem` for text and spacing.** The text size setting does not change text set in `px`
+- **Reuse the shared parts.** Page headers, panels, figures and ranked bars are in `components/ui.jsx`. The delete question is in `components/ConfirmDialog.jsx`
+- **Keep Recharts out of `ui.jsx`.** The first page loads that file, so charts there would slow down sign-in. Use `DailyChart.jsx` for totals over time (bar, line or area), `DonutChart.jsx` for shares and `SeriesBars.jsx` for groups
+- **The first page is always soft orange.** Its shades are set on `.story` in `App.css` and do not follow the chosen theme. High contrast replaces them
+- **The first page has a still version.** People who turn movement off, and very short screens, see the same content without pinned scenes. Check both after a change
+- **Keep the first page honest.** Its totals come from the `DAY` list in `Landing.jsx`, the dashboard on it is built from the app's own components, and its "Try the demo" box uses the same code as quick capture in the app
+- **Keep the chart color order.** `--cat-1` to `--cat-8` are ordered so that neighbors look different to color-blind people
+- **Give icon buttons a name.** Add an `aria-label` so screen readers can read them
+- **Check small screens.** The menu becomes a drawer at 900px wide and below
+- **Long date ranges:** the chart changes from days to months when the range is longer than about 3 months
+- **Saved choices:** the theme and text size are saved in the browser, so they do not follow you to another device
+- **One outside file:** the dyslexia-friendly font comes from a CDN (jsDelivr) and needs internet access
+- **Browsers:** the current colors, header and footer were tested in Chrome only. An earlier version of this design also passed in Safari and Firefox on a Mac. Test all three, and a real phone, before a public launch
 
 ## Use cases
 
@@ -280,6 +313,21 @@ MyLife can send reports through Gmail (after you connect Google) or through your
 | Outlook | `smtp.office365.com` | 587 |
 | Yahoo | `smtp.mail.yahoo.com` | 587 |
 
+## Browser traffic (optional)
+
+This page shows how many people open MyLife in Chrome, Safari, Firefox and other browsers. Only administrators can see it.
+
+1. Create your MyLife account first. Sign-up does not check that an email is yours, so someone else could take an administrator email that has no account.
+2. Add your email to `backend/.env`: `ADMIN_EMAILS=you@example.com`
+3. Restart the app, then sign out and sign in again. **Browser traffic** appears in the menu.
+
+Good to know:
+
+- **A visit** is one time the app is opened. **A page view** is one page shown.
+- **Private:** only daily totals are saved. MyLife does not save who visited or their IP address.
+- **Not exact:** some browsers hide their name. Brave counts as Chrome, and an iPad often counts as a Mac.
+- Counting starts when you install this version. Older visits are not included.
+
 ## Put it online
 
 The whole app runs as one Docker container. Pick one option:
@@ -413,6 +461,7 @@ On your computer, put these in `backend/.env`. Online, add them in your hosting 
 | Name | What it does | If you leave it out |
 |---|---|---|
 | `APP_SECRET` | Protects sign-ins. **Always set your own online** | An unsafe test value |
+| `ADMIN_EMAILS` | Accounts that can open Browser traffic, separated by commas | Nobody can open it |
 | `CORS_ORIGINS` | Web addresses that may use the API, separated by commas | Local addresses |
 | `FRONTEND_URL` | Where to go after Google sign-in | `http://localhost:3000` |
 | `DATABASE_URL` | PostgreSQL address | SQLite is used |
@@ -448,6 +497,7 @@ Start the app and open **http://localhost:8000/docs** to see and try every endpo
 |---|---|
 | Accounts | `/auth/register`, `/auth/login`, `/auth/me`, `/auth/google/url` |
 | Your data | `/spending`, `/todos`, `/worklog`, `/schedule` |
+| Browser traffic | `/traffic` (counts a page view), `/admin/traffic` (administrators only) |
 | Summary | `/analytics/summary` |
 | Downloads | `/export/excel`, `/export/pdf` |
 | Google | `/google/products`, `/sync/sheets`, `/sync/drive`, `/sync/tasks` |

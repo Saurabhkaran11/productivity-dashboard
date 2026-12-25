@@ -123,10 +123,19 @@ export function parseQuickSchedule(input) {
   }
 }
 
-export function classifyQuickCapture(input) {
+const PAGE_TYPES = { spending: 'spending', todos: 'todo', work: 'work', schedule: 'schedule' }
+
+/**
+ * Decide what a sentence describes. Clear wording always wins ("$24", "1.5h",
+ * "task ..."); anything ambiguous belongs to the page the person is on.
+ */
+export function classifyQuickCapture(input, page) {
   const text = input.trim()
-  if (/^\s*(?:work\b|log\b)|\b\d+(?:\.\d+)?\s*h(?:ours?)?\b/i.test(text)) return 'work'
-  if (/^\s*(?:schedule\b|event\b|meeting\b|meet\b)/i.test(text)) return 'schedule'
-  if (/^\s*(?:\$|\d+(?:\.\d{1,2})?\b|spent\b|spend\b|expense\b|paid\b)/i.test(text)) return 'spending'
+  if (/^(?:todo|task)\b/i.test(text)) return 'todo'
+  if (/^(?:work\b|log\b)|\b\d+(?:\.\d+)?\s*h(?:ours?)?\b/i.test(text)) return 'work'
+  if (/^(?:schedule\b|event\b|meeting\b|meet\b)/i.test(text)) return 'schedule'
+  if (/^(?:\$|spent\b|spend\b|expense\b|paid\b)/i.test(text)) return 'spending'
+  if (PAGE_TYPES[page]) return PAGE_TYPES[page]
+  if (/^\d+(?:\.\d{1,2})?\b/.test(text)) return 'spending'
   return 'todo'
 }

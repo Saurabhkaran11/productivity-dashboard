@@ -12,6 +12,10 @@ APP_SECRET = os.environ.get("APP_SECRET", "my-life-dashboard-local-secret-change
 ALLOWED_DOMAIN = os.environ.get("ALLOWED_DOMAIN", "").strip().lower()
 
 
+# Accounts that may see site-wide figures, such as browser traffic.
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+
+
 # ---------- Password hashing (PBKDF2, no external deps) ----------
 
 def hash_password(password: str) -> str:
@@ -83,6 +87,16 @@ def get_current_user(authorization: str = Header(None)):
     return dict(row)
 
 
+def is_admin(user: dict) -> bool:
+    return user["email"].lower() in ADMIN_EMAILS
+
+
+def get_admin_user(user: dict = Depends(get_current_user)):
+    if not is_admin(user):
+        raise HTTPException(403, "Administrators only")
+    return user
+
+
 def public_user(user: dict) -> dict:
     return {
         "id": user["id"],
@@ -90,6 +104,7 @@ def public_user(user: dict) -> dict:
         "email": user["email"],
         "google_email": user.get("google_email"),
         "google_connected": bool(user.get("google_access_token")),
+        "is_admin": is_admin(user),
     }
 
 

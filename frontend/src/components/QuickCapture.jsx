@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Command, CornerDownLeft, Undo2 } from 'lucide-react'
+import { Plus, Undo2 } from 'lucide-react'
 import {
   addSchedule, addSpending, addTodo, addWorkLog,
   deleteSchedule, deleteSpending, deleteTodo, deleteWorkLog,
@@ -20,7 +20,14 @@ function canFocusCapture(target) {
   return !['input', 'textarea', 'select', 'button'].includes(tag) && !target?.isContentEditable
 }
 
-export default function QuickCapture({ onCreated }) {
+const PLACEHOLDERS = {
+  spending: 'Add an expense, like $24 lunch food',
+  todos: 'Add a task, like Finish report tomorrow #high',
+  work: 'Log time, like 1.5h design review',
+  schedule: 'Add an event, like Team sync at 2pm tomorrow',
+}
+
+export default function QuickCapture({ onCreated, page }) {
   const inputRef = useRef(null)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -39,6 +46,13 @@ export default function QuickCapture({ onCreated }) {
     return () => window.removeEventListener('keydown', handleShortcut)
   }, [])
 
+  // Keep the confirmation (and Undo) on screen long enough to act on, then clear it.
+  useEffect(() => {
+    if (!notice) return undefined
+    const timer = setTimeout(() => { setNotice(''); setLastAction(null) }, 8000)
+    return () => clearTimeout(timer)
+  }, [notice])
+
   async function handleSubmit(event) {
     event.preventDefault()
     const text = value.trim()
@@ -48,7 +62,7 @@ export default function QuickCapture({ onCreated }) {
     setNotice('')
     setLastAction(null)
     try {
-      const type = classifyQuickCapture(text)
+      const type = classifyQuickCapture(text, page)
       const config = actionConfig[type]
       const response = await config.create(config.parse(text))
       setValue('')
@@ -76,7 +90,7 @@ export default function QuickCapture({ onCreated }) {
   return (
     <div className="quick-capture-wrap">
       <form className="quick-capture" onSubmit={handleSubmit} aria-label="Quick capture">
-        <span className="quick-capture-icon" aria-hidden="true"><Command size={17} /></span>
+        <Plus size={18} aria-hidden="true" />
         <input
           ref={inputRef}
           value={value}
@@ -87,13 +101,13 @@ export default function QuickCapture({ onCreated }) {
               event.currentTarget.form?.requestSubmit()
             }
           }}
-          placeholder="Log it fast — $24 lunch, task Review report tomorrow, 1.5h design review…"
+          placeholder={PLACEHOLDERS[page] || 'Add anything, like $24 lunch or 1.5h design review'}
           aria-label="Quick capture: log spending, tasks, work, or events"
           disabled={busy}
         />
-        <span className="quick-capture-key" aria-hidden="true"><CornerDownLeft size={13} /> Enter</span>
+        <kbd aria-hidden="true">{value ? 'Enter' : '/'}</kbd>
       </form>
-      <div className="quick-capture-feedback" aria-live="polite">
+      <div className={`quick-capture-feedback ${notice ? 'has-notice' : ''}`} aria-live="polite">
         <span>{notice}</span>
         {lastAction && <button type="button" onClick={undo}><Undo2 size={13} /> Undo</button>}
       </div>

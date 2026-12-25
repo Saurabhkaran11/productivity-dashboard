@@ -5,17 +5,16 @@ const SettingsContext = createContext(null)
 const STORAGE_KEY = 'pd_ui_settings'
 
 export const THEMES = {
-  midnight: 'Midnight',
-  ocean: 'Ocean',
+  light: 'Light',
+  silver: 'Silver',
   sunset: 'Sunset',
   forest: 'Forest',
-  lavender: 'Lavender',
+  honey: 'Honey',
   candy: 'Candy',
-  light: 'Light',
 }
 
 const DEFAULTS = {
-  theme: 'midnight',
+  theme: 'light',
   fontSize: 1,          // 0.85 / 1 / 1.15 / 1.3
   highContrast: false,
   dyslexiaFont: false,
@@ -24,10 +23,13 @@ const DEFAULTS = {
   voice: false,
 }
 
+// Themes that were replaced, so a saved choice still opens the closest one.
+const RENAMED = { midnight: 'light', ocean: 'silver', graphite: 'silver', lavender: 'honey' }
+
 function loadSettings() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
-    return { ...DEFAULTS, ...raw }
+    return { ...DEFAULTS, ...raw, theme: RENAMED[raw.theme] || raw.theme || DEFAULTS.theme }
   } catch {
     return { ...DEFAULTS }
   }
@@ -48,7 +50,7 @@ export function SettingsProvider({ children }) {
   useEffect(() => {
     const root = document.documentElement
     root.style.setProperty('--font-scale', settings.fontSize)
-    root.setAttribute('data-theme', THEMES[settings.theme] ? settings.theme : 'midnight')
+    root.setAttribute('data-theme', THEMES[settings.theme] ? settings.theme : 'light')
     root.classList.toggle('high-contrast', settings.highContrast)
     root.classList.toggle('dyslexia-font', settings.dyslexiaFont)
     root.classList.toggle('big-buttons', settings.bigButtons)

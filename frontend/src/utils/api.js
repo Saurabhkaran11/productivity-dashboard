@@ -43,6 +43,10 @@ export const connectGoogleProduct = (productId) => api.post(`/google/products/${
 export const removeGoogleProduct = (productId) => api.delete(`/google/products/${productId}`)
 export const disconnectGoogle = () => api.post('/google/disconnect')
 
+// Browser traffic
+export const recordView = (page, newVisit) => api.post('/traffic', { page, new_visit: newVisit })
+export const getTraffic = (days) => api.get('/admin/traffic', { params: { days } })
+
 // Dashboard
 export const getSummary = () => api.get('/analytics/summary')
 

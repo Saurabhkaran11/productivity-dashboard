@@ -5,9 +5,11 @@ import {
 import {
   connectGoogleProduct, disconnectGoogle, getGoogleProducts, removeGoogleProduct,
 } from '../utils/api'
+import { useConfirm } from './ConfirmDialog'
 import { getGoogleProductIcon, GOOGLE_PRODUCT_ACCENTS } from '../constants/googleProducts'
 
 export default function GoogleConnectionManager({ onProductsChange }) {
+  const confirm = useConfirm()
   const [data, setData] = useState(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -57,7 +59,7 @@ export default function GoogleConnectionManager({ onProductsChange }) {
   }
 
   async function remove(productId) {
-    if (!window.confirm('Remove this Google product from MyLife? You can add it again at any time.')) return
+    if (!await confirm({ title: 'Remove this Google tool?', body: 'You can add it again at any time.', action: 'Remove tool' })) return
     setBusy(productId)
     setError('')
     try {
@@ -71,7 +73,7 @@ export default function GoogleConnectionManager({ onProductsChange }) {
   }
 
   async function disconnect() {
-    if (!window.confirm('Disconnect your Google account and remove every connected product?')) return
+    if (!await confirm({ title: 'Disconnect Google?', body: 'Every connected Google tool will be removed from MyLife.', action: 'Disconnect Google' })) return
     setBusy('disconnect')
     setError('')
     try {
@@ -88,8 +90,7 @@ export default function GoogleConnectionManager({ onProductsChange }) {
     <section className="google-product-manager" aria-label="Google product connections">
       <div className="google-product-manager-heading">
         <div>
-          <p className="section-eyebrow">Connected workspace</p>
-          <h2>Your Google tool catalog</h2>
+          <h2>Google tools</h2>
           <p>Choose only the tools you want in your dashboard. You can remove any of them later.</p>
         </div>
         <div className="google-product-heading-actions">
@@ -103,7 +104,7 @@ export default function GoogleConnectionManager({ onProductsChange }) {
         </div>
       </div>
 
-      {!data?.configured && (
+      {data && !data.configured && (
         <div className="notice">
           <strong>Google is not configured on this server yet.</strong>
           <p>Add the Google client ID, client secret, and callback URL as Render environment variables, then redeploy.</p>
@@ -145,7 +146,7 @@ export default function GoogleConnectionManager({ onProductsChange }) {
                   <button className="btn btn-outline" onClick={() => setPendingConnection(null)}>Cancel</button>
                 </div>
               ) : (
-                <button className="btn btn-primary" onClick={() => connect(product.id)} disabled={!data.configured || isBusy}>
+                <button className="btn btn-outline" onClick={() => connect(product.id)} disabled={!data.configured || isBusy}>
                   {isBusy ? <Loader2 size={15} className="spin" /> : <Cloud size={15} />}
                   Add tool
                 </button>
