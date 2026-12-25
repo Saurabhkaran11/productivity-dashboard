@@ -34,6 +34,10 @@ api.interceptors.response.use(undefined, (error) => {
 // Auth
 export const register = (data) => api.post('/auth/register', data)
 export const login = (data) => api.post('/auth/login', data)
+export const verifyEmail = (data) => api.post('/auth/verify', data)
+export const resendCode = (email) => api.post('/auth/verify/resend', { email })
+export const forgotPassword = (email) => api.post('/auth/password/forgot', { email })
+export const resetPassword = (data) => api.post('/auth/password/reset', data)
 export const getMe = (token) =>
   api.get('/auth/me', { headers: { Authorization: `Bearer ${token}` } })
 export const getGoogleUrl = () => api.get('/auth/google/url')

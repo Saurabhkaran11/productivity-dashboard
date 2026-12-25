@@ -94,14 +94,14 @@ def seed(today=None):
     if row:
         user_id = row["id"]
         c.execute(
-            "UPDATE users SET name = ?, password_hash = ? WHERE id = ?",
+            "UPDATE users SET name = ?, password_hash = ?, email_verified = 1 WHERE id = ?",
             (DEMO_NAME, hash_password(DEMO_PASSWORD), user_id),
         )
         for table in ("spending", "todos", "work_log", "schedule", "user_settings"):
             c.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
     else:
         c.execute(
-            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+            "INSERT INTO users (name, email, password_hash, email_verified) VALUES (?, ?, ?, 1)",
             (DEMO_NAME, DEMO_EMAIL, hash_password(DEMO_PASSWORD)),
         )
         user_id = c.lastrowid

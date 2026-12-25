@@ -14,6 +14,21 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class EmailRequest(BaseModel):
+    email: str
+
+
+class VerifyEmailRequest(BaseModel):
+    email: str
+    code: str
+    password: str
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    password: str
+
+
 class EmailSettings(BaseModel):
     smtp_host: Optional[str] = None
     smtp_port: Optional[int] = None

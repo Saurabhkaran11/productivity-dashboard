@@ -19,19 +19,22 @@ from fastapi.staticfiles import StaticFiles
 from io import BytesIO
 
 from database import get_db, init_db
-from auth import hash_password, verify_password, create_token, get_current_user, public_user, email_allowed
+from accounts import drop_unproven_access, router as accounts_router
+from auth import create_token, get_current_user, email_allowed
 from models import (
     SpendingCreate, SpendingUpdate, SpendingResponse,
     TodoCreate, TodoUpdate, TodoResponse,
     WorkLogCreate, WorkLogUpdate, WorkLogResponse,
     ScheduleCreate, ScheduleUpdate, ScheduleResponse,
-    RegisterRequest, LoginRequest, EmailSettings, AutomationSettings,
+    EmailSettings, AutomationSettings,
     GoogleTaskCreate, GoogleTaskUpdate, GoogleCalendarEventCreate,
 )
 import google_integration as gi
+import mailer
 from notify import send_smtp, send_smtp_test
 from rate_limit import rate_limit
 from traffic import router as traffic_router
+from vault import encrypt, open_row, require_private_secret
 
 app = FastAPI(title="MyLife Productivity Dashboard API")
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
@@ -56,11 +59,14 @@ app.add_middleware(
 )
 
 
+app.include_router(accounts_router)
 app.include_router(traffic_router)
 
 
 @app.on_event("startup")
 def startup():
+    require_private_secret()
+    mailer.check_settings()
     init_db()
     _start_scheduler()
 
@@ -68,59 +74,6 @@ def startup():
 # ============================================================
 # AUTH
 # ============================================================
-
-@app.post("/auth/register")
-def register(req: RegisterRequest, _: dict = Depends(rate_limit(limit=10, window=60))):
-    name = req.name.strip()
-    email = req.email.strip().lower()
-    password = req.password
-    if not name or not email or not password:
-        raise HTTPException(400, "Name, email and password are required")
-    if len(password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters")
-    if not email_allowed(email):
-        raise HTTPException(403, "This email domain is not allowed. Contact the administrator.")
-    conn = get_db()
-    c = conn.cursor()
-    try:
-        c.execute(
-            "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
-            (name, email, hash_password(password)),
-        )
-        conn.commit()
-        uid = c.lastrowid
-    except Exception:
-        conn.close()
-        raise HTTPException(409, "An account with this email already exists")
-
-    c.execute("SELECT * FROM users WHERE id = ?", (uid,))
-    user = dict(c.fetchone())
-    conn.close()
-    return {"token": create_token(uid), "user": public_user(user)}
-
-
-@app.post("/auth/login")
-def login(req: LoginRequest, _: dict = Depends(rate_limit(limit=15, window=60))):
-    email = req.email.strip().lower()
-    password = req.password
-    conn = get_db()
-    c = conn.cursor()
-    c.execute("SELECT * FROM users WHERE email = ?", (email,))
-    row = c.fetchone()
-    conn.close()
-    if not row or not row["password_hash"]:
-        raise HTTPException(401, "Invalid email or password")
-
-    if not verify_password(password, row["password_hash"]):
-        raise HTTPException(401, "Invalid email or password")
-
-    return {"token": create_token(row["id"]), "user": public_user(dict(row))}
-
-
-@app.get("/auth/me")
-def me(user: dict = Depends(get_current_user)):
-    return public_user(user)
-
 
 OAUTH_STATE_TTL_SECONDS = 10 * 60
 
@@ -198,6 +151,8 @@ def google_callback(code: str = "", state: str = "", error: str = None, _=Depend
     sub = info.get("sub")
     gmail = (info.get("email") or "").strip().lower()
     name = info.get("name") or gmail.split("@")[0]
+    if not sub or not gmail or str(info.get("email_verified")).lower() != "true":
+        raise HTTPException(403, "Google has not confirmed the email on this account. Confirm it with Google, then try again.")
 
     if not email_allowed(gmail):
         raise HTTPException(
@@ -219,7 +174,7 @@ def google_callback(code: str = "", state: str = "", error: str = None, _=Depend
         if not user:
             conn.close()
             raise HTTPException(401, "Your MyLife session is no longer available. Please sign in again.")
-        user = dict(user)
+        user = open_row(user)
         if user.get("google_sub") and user["google_sub"] != sub:
             conn.close()
             raise HTTPException(409, "Connect products using the same Google account already linked to MyLife.")
@@ -233,7 +188,7 @@ def google_callback(code: str = "", state: str = "", error: str = None, _=Depend
         scopes = tokens.get("scope") or user.get("google_scopes") or ""
         c.execute(
             "UPDATE users SET google_sub=?, google_access_token=?, google_refresh_token=?, google_email=?, google_scopes=?, google_products=? WHERE id=?",
-            (sub, tokens.get("access_token"), refresh_token, gmail, scopes, json.dumps(products), user_id),
+            (sub, encrypt(tokens.get("access_token")), encrypt(refresh_token), gmail, scopes, json.dumps(products), user_id),
         )
         conn.commit()
         conn.close()
@@ -252,10 +207,17 @@ def google_callback(code: str = "", state: str = "", error: str = None, _=Depend
         c.execute("SELECT * FROM users WHERE email = ?", (gmail,))
         user = c.fetchone()
         if user:
+            if not user["email_verified"]:
+                # Google proves who owns this address. Whoever signed up with it
+                # before did not, so their password and sessions end here.
+                drop_unproven_access(c, user["id"])
+                c.execute(
+                    "UPDATE users SET email_verified=1, session_version=session_version+1 WHERE id=?", (user["id"],)
+                )
             c.execute("UPDATE users SET google_sub=?, google_email=? WHERE id=?", (sub, gmail, user["id"]))
         else:
             c.execute(
-                "INSERT INTO users (name, email, google_sub, google_email) VALUES (?, ?, ?, ?)",
+                "INSERT INTO users (name, email, google_sub, google_email, email_verified) VALUES (?, ?, ?, ?, 1)",
                 (name, gmail, sub, gmail),
             )
     else:
@@ -265,7 +227,11 @@ def google_callback(code: str = "", state: str = "", error: str = None, _=Depend
     c.execute("SELECT * FROM users WHERE google_sub = ?", (sub,))
     user = dict(c.fetchone())
     conn.close()
-    redirect = f"{gi.FRONTEND_URL.rstrip('/')}/login?google_token={create_token(user['id'])}"
+    if mailer.configured() and not user["email_verified"]:
+        raise HTTPException(403, "Confirm your MyLife email first: sign in with your email and password.")
+    # The part after # is never sent to a server, so the session stays out of logs.
+    session = create_token(user["id"], user["session_version"])
+    redirect = f"{gi.FRONTEND_URL.rstrip('/')}/login#google_token={session}"
     return RedirectResponse(url=redirect, status_code=303)
 
 
@@ -1057,7 +1023,7 @@ def _persist_google_token(user, access):
     if access and access != user.get("google_access_token"):
         conn = get_db()
         c = conn.cursor()
-        c.execute("UPDATE users SET google_access_token=? WHERE id=?", (access, user["id"]))
+        c.execute("UPDATE users SET google_access_token=? WHERE id=?", (encrypt(access), user["id"]))
         conn.commit()
         conn.close()
 
@@ -1316,7 +1282,7 @@ def _deliver_report(user: dict, period: str = "daily") -> dict:
     c.execute("SELECT * FROM user_settings WHERE user_id = ?", (user["id"],))
     settings = c.fetchone()
     conn.close()
-    settings = dict(settings) if settings else None
+    settings = open_row(settings) if settings else None
     if settings and settings.get("recipient"):
         to = settings["recipient"]
 
@@ -1372,7 +1338,7 @@ def notify_test(user: dict = Depends(get_current_user)):
     conn.close()
     if settings and settings["smtp_host"]:
         try:
-            send_smtp_test(dict(settings), to)
+            send_smtp_test(open_row(settings), to)
             return {"status": "ok", "sent_to": to, "method": "smtp"}
         except Exception as e:
             raise HTTPException(500, f"SMTP send failed: {e}")
@@ -1387,6 +1353,16 @@ def update_email_settings(
 ):
     conn = get_db()
     c = conn.cursor()
+    password = encrypt(settings.smtp_password)
+    if not password:
+        # The page never receives the saved password, so a blank one means "keep
+        # it". Only for the same server: otherwise it could be sent elsewhere.
+        c.execute("SELECT * FROM user_settings WHERE user_id = ?", (user["id"],))
+        saved = c.fetchone()
+        if saved and (saved["smtp_host"], saved["smtp_port"], saved["smtp_user"]) == (
+            settings.smtp_host, settings.smtp_port, settings.smtp_user
+        ):
+            password = saved["smtp_password"]
     c.execute(
         """INSERT INTO user_settings (user_id, smtp_host, smtp_port, smtp_user, smtp_password, daily_report, report_time, recipient)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -1396,7 +1372,7 @@ def update_email_settings(
              daily_report=excluded.daily_report, report_time=excluded.report_time,
              recipient=excluded.recipient""",
         (user["id"], settings.smtp_host, settings.smtp_port, settings.smtp_user,
-         settings.smtp_password, int(settings.daily_report), settings.report_time, settings.recipient),
+         password, int(settings.daily_report), settings.report_time, settings.recipient),
     )
     conn.commit()
     conn.close()
@@ -1411,8 +1387,10 @@ def get_email_settings(user: dict = Depends(get_current_user)):
     row = c.fetchone()
     conn.close()
     if not row:
-        return {"smtp_host": "", "smtp_port": 587, "smtp_user": "", "daily_report": 0, "report_time": "18:00"}
-    return dict(row)
+        return {"smtp_host": "", "smtp_port": 587, "smtp_user": "", "smtp_password_saved": False, "daily_report": 0, "report_time": "18:00"}
+    data = dict(row)
+    data["smtp_password_saved"] = bool(data.pop("smtp_password"))
+    return data
 
 
 AUTOMATION_DEFAULTS = {
@@ -1535,7 +1513,7 @@ def _get_user_for_automation(user_id: int) -> dict:
     c.execute("SELECT * FROM users WHERE id = ?", (user_id,))
     row = c.fetchone()
     conn.close()
-    return dict(row) if row else None
+    return open_row(row) if row else None
 
 
 def _run_user_weekly_automation(

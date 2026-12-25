@@ -409,9 +409,9 @@ const PageLinks = () => <ul>{LINKS.map(([to, label]) => <li key={to}><a href={to
 
 /** The signed-out page: the product stays on screen and scrolling moves the day along. */
 export default function Landing({ tools }) {
-  const { sessionExpired } = useAuth()
+  const { sessionExpired, resetToken } = useAuth()
   const { settings } = useUISettings()
-  const [mode, setMode] = useState(sessionExpired ? 'login' : null)
+  const [mode, setMode] = useState(resetToken ? 'reset' : sessionExpired ? 'login' : null)
   const still = useStill()
   const signUp = () => setMode('register')
   const signIn = () => setMode('login')

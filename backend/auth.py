@@ -6,9 +6,10 @@ import time
 import base64
 
 from fastapi import Depends, Header, HTTPException
+import mailer
 from database import get_db
+from vault import APP_SECRET, open_row
 
-APP_SECRET = os.environ.get("APP_SECRET", "my-life-dashboard-local-secret-change-me")
 ALLOWED_DOMAIN = os.environ.get("ALLOWED_DOMAIN", "").strip().lower()
 
 
@@ -46,14 +47,15 @@ def _unb64(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + pad)
 
 
-def create_token(user_id: int, expires_hours: int = 168) -> str:
-    payload = {"uid": user_id, "exp": int(time.time()) + expires_hours * 3600}
+def create_token(user_id: int, session_version: int = 0, expires_hours: int = 168) -> str:
+    payload = {"uid": user_id, "v": session_version, "exp": int(time.time()) + expires_hours * 3600}
     payload_b64 = _b64(json.dumps(payload).encode())
     sig = hmac.new(APP_SECRET.encode(), payload_b64.encode(), hashlib.sha256).digest()
     return f"{payload_b64}.{_b64(sig)}"
 
 
 def verify_token(token: str):
+    """Return (user id, session version), or None."""
     try:
         payload_b64, sig_b64 = token.split(".")
         sig = _unb64(sig_b64)
@@ -63,7 +65,7 @@ def verify_token(token: str):
         payload = json.loads(_unb64(payload_b64))
         if payload.get("exp", 0) < time.time():
             return None
-        return payload.get("uid")
+        return payload["uid"], payload.get("v", 0)
     except Exception:
         return None
 
@@ -73,18 +75,23 @@ def verify_token(token: str):
 def get_current_user(authorization: str = Header(None)):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(401, "Not authenticated")
-    uid = verify_token(authorization[7:])
-    if uid is None:
+    session = verify_token(authorization[7:])
+    if session is None:
         raise HTTPException(401, "Invalid or expired token. Please log in again.")
 
     conn = get_db()
     c = conn.cursor()
-    c.execute("SELECT * FROM users WHERE id = ?", (uid,))
+    c.execute("SELECT * FROM users WHERE id = ?", (session[0],))
     row = c.fetchone()
     conn.close()
     if not row:
         raise HTTPException(401, "User not found")
-    return dict(row)
+    # A password change raises the version, which ends every older session.
+    if row["session_version"] != session[1]:
+        raise HTTPException(401, "You were signed out. Please sign in again.")
+    if mailer.configured() and not row["email_verified"]:
+        raise HTTPException(401, "Sign in again to confirm your email.")
+    return open_row(row)
 
 
 def is_admin(user: dict) -> bool:

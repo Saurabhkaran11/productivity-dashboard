@@ -171,6 +171,7 @@ export default function SettingsPage({ onOpenGoogle }) {
         daily_report: emailCfg.daily_report ? 1 : 0,
         report_time: emailCfg.report_time,
       })
+      if (emailCfg.smtp_password) setEmailCfg((c) => ({ ...c, smtp_password: '', smtp_password_saved: true }))
       flash('Email settings saved.')
     } catch (e) {
       setError(e.response?.data?.detail || 'Failed to save settings.')
@@ -511,10 +512,15 @@ export default function SettingsPage({ onOpenGoogle }) {
             <input autoComplete="off" value={emailCfg.smtp_user} onChange={(e) => setEmailCfg({ ...emailCfg, smtp_user: e.target.value })} placeholder="you@gmail.com" />
           </div>
           <div className="form-group">
-            <label>App password</label>
-            <input type="password" autoComplete="new-password" value={emailCfg.smtp_password} onChange={(e) => setEmailCfg({ ...emailCfg, smtp_password: e.target.value })} placeholder="••••••••" />
+            <label htmlFor="smtp-password">App password</label>
+            <input id="smtp-password" type="password" autoComplete="new-password" value={emailCfg.smtp_password} onChange={(e) => setEmailCfg({ ...emailCfg, smtp_password: e.target.value })} placeholder={emailCfg.smtp_password_saved ? 'Saved' : ''} aria-describedby="smtp-password-hint" />
           </div>
         </div>
+        <p className="hint" id="smtp-password-hint">
+          {emailCfg.smtp_password_saved
+            ? 'Leave the app password blank to keep it. If you change the host, port or user, enter it again.'
+            : 'The app password is saved encrypted and never shown again.'}
+        </p>
 
         <div className="form-row">
           <div className="form-group" style={{ maxWidth: 200 }}>
